@@ -13,7 +13,7 @@
 - [x] **M1:** Monorepo scaffolding (`/api`, `/web`, `/docs`), .NET 10 Web API + EF Core + PostgreSQL + Hangfire setup, `InitialCreate` migration, Lagos seed data (`areas`, `cinemas`), Next.js + Tailwind + TanStack Query + Vitest, GitHub Actions CI
   - *Verified:* EF Core `InitialCreate` migration, Hangfire PostgreSQL tables, and 15 Lagos cinemas seeded & live-tested against Railway dev Postgres (`doomsday` / `development`).
 - [x] **M2:** `ICinemaConnector` pipeline + Connector #1 (`genesis`) E2E -> `silverbird`, `blue_pictures`, and `filmhouse-prices` + Hangfire recurring jobs + real HTML fixture tests (150 live Lagos showtimes verified in Railway Postgres)
-- [ ] **M3:** Search/query API (`/movies`, `/showtimes/search`, `/cinemas`, `/go/{id}`, `/report`) + caching + integration tests
+- [x] **M3:** Search/query API (`/movies`, `/movies/{slug}`, `/showtimes/search`, `/cinemas`, `/cinemas/{slug}`, `/go/{id}`, `/report`) + Haversine distance + freshness rules + rate limiting + 33 passing API tests & live Railway verification
 - [ ] **M4:** Mobile-first frontend (search, filters, List + OpenStreetMap view, SSR movie & cinema pages, WhatsApp share) + browser verification (`375px` & desktop)
 - [ ] **M5:** "Notify Me" alerts (PWA Web Push + Email fallback + Hangfire matcher + unsubscribe)
 - [ ] **M6:** Hardening (rate limits, logging, SEO, accessibility, legal/disclaimer pages)
