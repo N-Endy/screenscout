@@ -1,4 +1,6 @@
 using DoomsDay.Api.Data;
+using DoomsDay.Api.Ingestion;
+using DoomsDay.Api.Ingestion.Connectors;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,19 @@ var enableHangfire = builder.Configuration.GetValue("Hangfire:Enabled", true)
 
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddHttpClient<PoliteHttpFetcher>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+
+builder.Services.AddScoped<ICinemaConnector, GenesisConnector>();
+builder.Services.AddScoped<ICinemaConnector, SilverbirdConnector>();
+builder.Services.AddScoped<ICinemaConnector, BluePicturesConnector>();
+builder.Services.AddScoped<FilmhousePriceSyncJob>();
+builder.Services.AddScoped<IngestionRunner>();
+builder.Services.AddScoped<IngestionJobs>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:3000"];
@@ -48,12 +63,19 @@ if (enableHangfire)
         config.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(connectionString)));
+            .UsePostgreSqlStorage(
+                options => options.UseNpgsqlConnection(connectionString),
+                new PostgreSqlStorageOptions
+                {
+                    DistributedLockTimeout = TimeSpan.FromSeconds(15)
+                }));
 
     builder.Services.AddHangfireServer(options =>
     {
         options.WorkerCount = builder.Configuration.GetValue("Hangfire:WorkerCount", 2);
     });
+
+    builder.Services.AddHostedService<RecurringJobRegistrationService>();
 }
 
 var app = builder.Build();
