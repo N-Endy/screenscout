@@ -56,4 +56,33 @@ public sealed class HardeningTests
         Assert.Equal("degraded_ingestion", json.GetProperty("status").GetString());
         Assert.True(json.GetProperty("connectors")[0].GetProperty("isStale").GetBoolean());
     }
+
+    [Theory]
+    [InlineData("https://localhost/push")]
+    [InlineData("https://127.0.0.1/push")]
+    [InlineData("https://169.254.169.254/latest")]
+    [InlineData("https://postgres.railway.internal/push")]
+    [InlineData("https://fcm.googleapis.com:8443/fcm/send/abc")]
+    public async Task AlertsCreate_RejectsUnsafePushEndpoints(string endpoint)
+    {
+        await using var factory = new TestWebAppFactory();
+        using var client = factory.CreateClient();
+
+        var moviesResp = await client.GetFromJsonAsync<JsonElement>("/api/v1/movies?city=lagos&featured=true");
+        var movieSlug = moviesResp.GetProperty("items")[0].GetProperty("slug").GetString();
+
+        var resp = await client.PostAsJsonAsync("/api/v1/alerts", new
+        {
+            citySlug = "lagos",
+            movieSlug,
+            channel = "WebPush",
+            pushSubscription = new
+            {
+                endpoint,
+                keys = new { p256dh = "test-p256dh-key", auth = "test-auth-key" }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+    }
 }

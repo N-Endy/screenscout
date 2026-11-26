@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using DoomsDay.Api.Alerts;
 using DoomsDay.Api.Data;
 using DoomsDay.Api.Domain;
+using DoomsDay.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -77,7 +78,9 @@ public sealed class AlertsController(
         {
             var emailValidator = new EmailAddressAttribute();
             var candidateEmail = request.Email?.Trim();
-            if (string.IsNullOrWhiteSpace(candidateEmail) || !emailValidator.IsValid(candidateEmail))
+            if (string.IsNullOrWhiteSpace(candidateEmail) ||
+                candidateEmail.Length > 320 ||
+                !emailValidator.IsValid(candidateEmail))
             {
                 return BadRequest(new { error = "A valid email address is required for Email alerts." });
             }
@@ -91,13 +94,13 @@ public sealed class AlertsController(
         {
             var sub = request.PushSubscription;
             if (sub is null ||
-                string.IsNullOrWhiteSpace(sub.Endpoint) ||
-                !Uri.TryCreate(sub.Endpoint, UriKind.Absolute, out var endpointUri) ||
-                !endpointUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+                !BookingRedirectGuard.IsAllowedPushEndpoint(sub.Endpoint) ||
                 string.IsNullOrWhiteSpace(sub.Keys?.P256dh) ||
-                string.IsNullOrWhiteSpace(sub.Keys?.Auth))
+                sub.Keys.P256dh.Trim().Length > 512 ||
+                string.IsNullOrWhiteSpace(sub.Keys?.Auth) ||
+                sub.Keys.Auth.Trim().Length > 256)
             {
-                return BadRequest(new { error = "A valid HTTPS Web Push subscription is required." });
+                return BadRequest(new { error = "A valid public HTTPS Web Push subscription is required." });
             }
 
             pushEndpoint = sub.Endpoint.Trim();

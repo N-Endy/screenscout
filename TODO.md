@@ -23,5 +23,5 @@
   - *Launch Checklist (Optional Before Dec 18 Traffic):* Attach custom domain (update `NEXT_PUBLIC_SITE_URL`, `Cors__AllowedOrigins__0`, `App__FrontendBaseUrl`), set `Email__ResendApiKey` if real outbound emails are desired alongside Web Push.
 
 ## Phase 4: Review & Launch
-- [ ] Security, scraping fragility & bug self-review
-- [ ] Post-launch monitoring plan & prioritized backlog (seat counts, Abuja/PH, affiliate tracking)
+- [x] Security, scraping fragility & bug self-review (added SSRF push-endpoint domain/length guard in `BookingRedirectGuard.IsAllowedPushEndpoint` + `AlertsController`, reduced EF Core SQL log noise in `appsettings.json`, 44 API tests + 7 web tests passing)
+- [x] Post-launch monitoring plan & prioritized backlog (documented in `docs/operations-and-backlog.md`)

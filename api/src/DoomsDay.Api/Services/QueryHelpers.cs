@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using DoomsDay.Api.Domain;
@@ -124,6 +125,40 @@ public static class BookingRedirectGuard
         }
 
         return false;
+    }
+
+    public static bool IsAllowedPushEndpoint(string? candidateUrl)
+    {
+        if (string.IsNullOrWhiteSpace(candidateUrl))
+        {
+            return false;
+        }
+
+        var trimmed = candidateUrl.Trim();
+        if (trimmed.Length > 1000 || !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        if (!uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !uri.IsDefaultPort)
+        {
+            return false;
+        }
+
+        var host = uri.Host.TrimEnd('.').ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(host) ||
+            host == "localhost" ||
+            host.EndsWith(".local", StringComparison.Ordinal) ||
+            host.EndsWith(".internal", StringComparison.Ordinal) ||
+            !host.Contains('.', StringComparison.Ordinal) ||
+            IPAddress.TryParse(host, out _))
+        {
+            return false;
+        }
+
+        return true;
     }
 }
 
