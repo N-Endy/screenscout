@@ -11,7 +11,7 @@
 
 ## Phase 3: Build (Target Live Launch: Dec 15, 2026)
 - [x] **M1:** Monorepo scaffolding (`/api`, `/web`, `/docs`), .NET 10 Web API + EF Core + PostgreSQL + Hangfire setup, `InitialCreate` migration, Lagos seed data (`areas`, `cinemas`), Next.js + Tailwind + TanStack Query + Vitest, GitHub Actions CI
-  - *Note:* EF migration generated cleanly (`20261126103235_InitialCreate`); needs live PostgreSQL instance (local Postgres server or Railway Postgres) to run `dotnet ef database update` locally.
+  - *Verified:* EF Core `InitialCreate` migration, Hangfire PostgreSQL tables, and 15 Lagos cinemas seeded & live-tested against Railway dev Postgres (`doomsday` / `development`).
 - [ ] **M2:** `ICinemaConnector` pipeline + Connector #1 (`reach_cinema`) E2E -> Filmhouse, Genesis, Silverbird/Viva/EbonyLife + fixture tests
 - [ ] **M3:** Search/query API (`/movies`, `/showtimes/search`, `/cinemas`, `/go/{id}`, `/report`) + caching + integration tests
 - [ ] **M4:** Mobile-first frontend (search, filters, List + OpenStreetMap view, SSR movie & cinema pages, WhatsApp share) + browser verification (`375px` & desktop)
