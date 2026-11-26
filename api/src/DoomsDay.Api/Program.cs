@@ -4,10 +4,15 @@ using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 var useInMemoryForTests = builder.Configuration.GetValue<bool>("Testing:UseInMemoryDatabase");
-var enableHangfire = builder.Configuration.GetValue<bool>("Hangfire:Enabled", true) && !useInMemoryForTests && !string.IsNullOrWhiteSpace(connectionString);
+var connectionString = useInMemoryForTests
+    ? null
+    : ConnectionStringHelper.ResolveConnectionString(builder.Configuration);
+var enableHangfire = builder.Configuration.GetValue("Hangfire:Enabled", true)
+    && !useInMemoryForTests
+    && !string.IsNullOrWhiteSpace(connectionString);
 
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();
@@ -30,7 +35,7 @@ if (!useInMemoryForTests)
     if (string.IsNullOrWhiteSpace(connectionString))
     {
         throw new InvalidOperationException(
-            "ConnectionStrings:DefaultConnection must be configured when not running with Testing:UseInMemoryDatabase.");
+            "Database connection string must be configured via ConnectionStrings:DefaultConnection, DATABASE_PUBLIC_URL, or DATABASE_URL.");
     }
 
     builder.Services.AddDbContext<AppDbContext>(options =>

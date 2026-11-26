@@ -15,9 +15,17 @@ Mobile-first web app aggregating cinema showtimes, ticket prices, availability, 
 ## Running Locally
 
 ### 1. Database
-Set your PostgreSQL connection string in `api/src/DoomsDay.Api/appsettings.Development.json` or via environment variable `ConnectionStrings__DefaultConnection`.
+Set your PostgreSQL connection string (Npgsql format or `postgresql://...` URI) in a gitignored `api/src/DoomsDay.Api/appsettings.Local.json`:
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "postgresql://postgres:<password>@<host>:<port>/railway"
+  }
+}
+```
+Or pass `ConnectionStrings__DefaultConnection` / `DATABASE_PUBLIC_URL` as an environment variable.
 
-Apply EF Core migrations:
+Apply EF Core migrations manually if needed (the API also auto-migrates and seeds Lagos data on startup when `Database__AutoMigrateAndSeed=true`):
 ```bash
 cd api
 dotnet tool restore
