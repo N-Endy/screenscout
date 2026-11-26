@@ -20,7 +20,7 @@
 - [x] **M7:** Railway deployment (`Postgres`, `api`, `web`), live smoke tests, launch checklist
   - *Live URLs:* Web `https://screenscout.up.railway.app` · API `https://screenscout-api.up.railway.app`
   - *Verified:* Dual-stack container startup, internal `Postgres` & `api.railway.internal` wiring, VAPID Web Push keys enabled, Hangfire live runs (`silverbird`, `blue_pictures`, `genesis` `isStale: false`), `/go/{id}` 302 redirect, `robots.txt` + dynamic `sitemap.xml`, and end-to-end browser checks (`375px` & `1280px`, 0 console/CORS errors).
-  - *Launch Checklist (Optional Before Dec 18 Traffic):* Attach custom domain (update `NEXT_PUBLIC_SITE_URL`, `Cors__AllowedOrigins__0`, `App__FrontendBaseUrl`), set `Email__ResendApiKey` if real outbound emails are desired alongside Web Push.
+  - *Launch Checklist (Optional Before Dec 18 Traffic):* Attach custom domain (update `NEXT_PUBLIC_SITE_URL`, `Cors__AllowedOrigins__0`, `App__FrontendBaseUrl`), set `Email__SmtpUsername` + `Email__SmtpPassword` on Railway `api` for \$0 Gmail SMTP email alerts (or `Email__ResendApiKey` later with a custom domain).
 
 ## Phase 4: Review & Launch
 - [x] Security, scraping fragility & bug self-review (added SSRF push-endpoint domain/length guard in `BookingRedirectGuard.IsAllowedPushEndpoint` + `AlertsController`, reduced EF Core SQL log noise in `appsettings.json`, 44 API tests + 7 web tests passing)

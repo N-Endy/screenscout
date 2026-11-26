@@ -32,7 +32,7 @@ Requires `X-Admin-Key: <Admin__ApiKey>` header in Production:
 
 ## 3. Prioritized Post-MVP Backlog (Dec 19+)
 1. **P1 — Partner / Official Cinema Feeds (Filmhouse, Ozone, Viva, EbonyLife):** Apply for official read-only/partner schedule feeds (e.g., Syticks MERPI / Filmhouse partner endpoint) to fill price gaps cleanly without brittle HTML parsing.
-2. **P1 — Outbound Email Delivery (`Email__ResendApiKey`):** Add verified sender domain (`alerts@screenscoutlagos.com`) in Resend so iOS Safari users without PWA install receive live email drops.
+2. **P1 — Outbound Email Delivery (\$0 Gmail SMTP or Resend):** Either set `Email__SmtpUsername` (`you@gmail.com`) + `Email__SmtpPassword` (16-char Google App Password) on the Railway `api` service for \$0 free delivery (up to 500 emails/day, no domain needed), or later set `Email__ResendApiKey` + verified custom domain in `Email__FromAddress`.
 3. **P2 — Seat-Availability / Exact Ticket Tier Coverage:** Expand `PriceKind` breakdown across IMAX / 3D / VIP / Couple beds where cinema APIs expose tier inventory.
 4. **P2 — Multi-City Expansion (`Abuja`, `Port Harcourt`, `Ibadan`):** Seed `cities`, `areas`, and `cinemas` rows (schema and `/api/v1/cities/{citySlug}` routing are already multi-city ready) + add city switcher in `SiteShell`.
 5. **P3 — Historical Price & Trend Visualization + Affiliate Tracking:** Surface `/movies/{slug}/price-history` charts in the UI and export anonymized `OutboundClicks` cohort metrics by cinema chain.

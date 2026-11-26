@@ -276,4 +276,48 @@ public sealed class AlertsAndMatchingTests
         var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Single(json.GetProperty("snapshots").EnumerateArray());
     }
+
+    [Fact]
+    public async Task EmailSender_ResolvesDeliveryModesAndHtmlEncodesSafely()
+    {
+        var devSender = new ResendOrLogEmailSender(
+            new HttpClient(),
+            new ConfigurationBuilder().AddInMemoryCollection([]).Build(),
+            NullLogger<ResendOrLogEmailSender>.Instance);
+        Assert.Equal(EmailDeliveryMode.DevLog, devSender.ResolveMode());
+
+        var payload = new AlertNotificationPayload(
+            "Price drop: <script>alert(1)</script>",
+            "Showtimes from ₦5,000",
+            "/movies/avengers-doomsday",
+            "https://screenscout.up.railway.app/movies/avengers-doomsday",
+            "https://screenscout.up.railway.app/alerts/unsubscribe?token=abc");
+        await devSender.SendAsync("fan@example.com", payload);
+
+        var html = ResendOrLogEmailSender.BuildHtmlBody(payload);
+        Assert.DoesNotContain("<script>", html);
+        Assert.Contains("&lt;script&gt;", html);
+
+        var smtpSender = new ResendOrLogEmailSender(
+            new HttpClient(),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Email:SmtpUsername"] = "screenscoutlagos@gmail.com",
+                ["Email:SmtpPassword"] = "app-pass-placeholder"
+            }).Build(),
+            NullLogger<ResendOrLogEmailSender>.Instance);
+        Assert.Equal(EmailDeliveryMode.Smtp, smtpSender.ResolveMode());
+        Assert.Equal("screenscoutlagos@gmail.com", smtpSender.ResolveSmtpFromAddress("screenscoutlagos@gmail.com").Address);
+
+        var resendSender = new ResendOrLogEmailSender(
+            new HttpClient(),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Email:ResendApiKey"] = "re_test_123",
+                ["Email:SmtpUsername"] = "screenscoutlagos@gmail.com",
+                ["Email:SmtpPassword"] = "app-pass-placeholder"
+            }).Build(),
+            NullLogger<ResendOrLogEmailSender>.Instance);
+        Assert.Equal(EmailDeliveryMode.Resend, resendSender.ResolveMode());
+    }
 }
