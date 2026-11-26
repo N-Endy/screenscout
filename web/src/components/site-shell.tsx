@@ -11,6 +11,13 @@ export function SiteShell({
 }) {
   return (
     <div className="min-h-screen flex flex-col bg-zinc-50 text-zinc-950">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-zinc-900 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
+
       <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
@@ -56,18 +63,31 @@ export function SiteShell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 sm:px-6 sm:py-7">
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 sm:px-6 sm:py-7"
+      >
         {children}
       </main>
 
       <footer className="border-t border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
             DoomsDay aggregates public Lagos cinema showtimes &amp; prices. We do not sell tickets — bookings happen on each cinema&apos;s official site.
           </p>
-          <p className="shrink-0 font-medium text-zinc-600">
-            Times in WAT (Africa/Lagos)
-          </p>
+          <div className="flex flex-wrap items-center gap-3 shrink-0 font-medium text-zinc-600">
+            <Link href="/data-sources" className="hover:text-zinc-950 hover:underline">
+              Data sources
+            </Link>
+            <Link href="/privacy" className="hover:text-zinc-950 hover:underline">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-zinc-950 hover:underline">
+              Terms
+            </Link>
+            <span className="text-zinc-400">·</span>
+            <span>WAT (Africa/Lagos)</span>
+          </div>
         </div>
       </footer>
     </div>

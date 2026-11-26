@@ -2,10 +2,29 @@ import type { Metadata } from "next";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
 export const metadata: Metadata = {
-  title: "DoomsDay — Cheapest Movie Tickets & Live Showtimes in Lagos",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "DoomsDay — Cheapest Movie Tickets & Live Showtimes in Lagos",
+    template: "%s",
+  },
   description:
-    "Find available movie tickets, compare real cinema prices in Naira, and check showtimes across Lagos cinemas.",
+    "Find available movie tickets, compare real cinema prices in Naira (₦), and check showtimes across Lagos cinemas.",
+  openGraph: {
+    title: "DoomsDay — Lagos Cinema Ticket Finder",
+    description:
+      "Compare live movie showtimes, Naira ticket prices, availability, and Lagos traffic corridors before you book.",
+    type: "website",
+    locale: "en_NG",
+  },
+  twitter: {
+    card: "summary",
+    title: "DoomsDay — Lagos Cinema Ticket Finder",
+    description:
+      "Compare live movie showtimes, Naira prices, and availability across Lagos cinemas.",
+  },
 };
 
 export default function RootLayout({
