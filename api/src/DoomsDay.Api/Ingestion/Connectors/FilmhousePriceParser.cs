@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
 using DoomsDay.Api.Data;
 using DoomsDay.Api.Domain;
+using DoomsDay.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace DoomsDay.Api.Ingestion.Connectors;
@@ -51,7 +52,8 @@ public sealed class FilmhousePriceSyncJob(
     AppDbContext db,
     PoliteHttpFetcher fetcher,
     TimeProvider timeProvider,
-    ILogger<FilmhousePriceSyncJob> logger)
+    ILogger<FilmhousePriceSyncJob> logger,
+    CacheVersionTracker? cacheVersion = null)
 {
     private const string TicketPricesUrl = "https://www.filmhouseng.com/ticket-prices";
 
@@ -92,6 +94,7 @@ public sealed class FilmhousePriceSyncJob(
         }
 
         await db.SaveChangesAsync(ct);
+        cacheVersion?.Bump();
         logger.LogInformation("Synced Filmhouse branch price summaries for {Count} cinemas", updated);
         return updated;
     }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using DoomsDay.Api.Data;
 using DoomsDay.Api.Domain;
+using DoomsDay.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace DoomsDay.Api.Ingestion;
@@ -9,7 +10,8 @@ public sealed class IngestionRunner(
     AppDbContext db,
     IEnumerable<ICinemaConnector> connectors,
     TimeProvider timeProvider,
-    ILogger<IngestionRunner> logger)
+    ILogger<IngestionRunner> logger,
+    CacheVersionTracker? cacheVersion = null)
 {
     public async Task<IReadOnlyList<IngestionRunSummary>> RunConnectorAsync(
         string connectorKey,
@@ -105,6 +107,7 @@ public sealed class IngestionRunner(
             cinema.LastScrapeStatus = ScrapeStatus.Succeeded;
 
             await db.SaveChangesAsync(ct);
+            cacheVersion?.Bump();
 
             logger.LogInformation(
                 "Ingested {ConnectorKey}/{CinemaSlug}: found={Found}, updated={Updated}, deactivated={Deactivated} in {DurationMs}ms",

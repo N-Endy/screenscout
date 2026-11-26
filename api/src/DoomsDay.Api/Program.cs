@@ -1,8 +1,11 @@
+using System.Threading.RateLimiting;
 using DoomsDay.Api.Data;
 using DoomsDay.Api.Ingestion;
 using DoomsDay.Api.Ingestion.Connectors;
+using DoomsDay.Api.Services;
 using Hangfire;
 using Hangfire.PostgreSql;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,7 +21,33 @@ var enableHangfire = builder.Configuration.GetValue("Hangfire:Enabled", true)
 
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<CacheVersionTracker>();
 builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("public-read", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("report", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0
+            }));
+});
 
 builder.Services.AddHttpClient<PoliteHttpFetcher>(client =>
 {
@@ -81,6 +110,7 @@ if (enableHangfire)
 var app = builder.Build();
 
 app.UseCors("WebFrontend");
+app.UseRateLimiter();
 app.MapControllers();
 
 if (app.Configuration.GetValue("Database:AutoMigrateAndSeed", false))
