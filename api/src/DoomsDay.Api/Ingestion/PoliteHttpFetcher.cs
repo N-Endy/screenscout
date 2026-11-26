@@ -27,7 +27,7 @@ public sealed class PoliteHttpFetcher(HttpClient httpClient, ILogger<PoliteHttpF
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.TryAddWithoutValidation("User-Agent",
-                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 DoomsDayLagosBot/0.1");
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 ScreenScoutBot/0.1");
                 request.Headers.TryAddWithoutValidation("Accept",
                     "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
                 request.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");

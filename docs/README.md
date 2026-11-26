@@ -1,4 +1,4 @@
-# DoomsDay — Lagos Movie Ticket Finder
+# ScreenScout — Lagos Movie Ticket Finder
 
 Mobile-first web app aggregating cinema showtimes, ticket prices, availability, and locations across Lagos, Nigeria (and extensible to additional cities). It does **not** sell tickets — it links out to each cinema's official booking page.
 

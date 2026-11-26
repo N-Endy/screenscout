@@ -3,8 +3,8 @@ import Link from "next/link";
 import { SiteShell } from "@/components/site-shell";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | DoomsDay",
-  description: "How DoomsDay handles location, alert subscriptions, and issue reports.",
+  title: "Privacy Policy | ScreenScout",
+  description: "How ScreenScout handles location, alert subscriptions, and issue reports.",
 };
 
 export default function PrivacyPage() {
@@ -23,7 +23,7 @@ export default function PrivacyPage() {
         <section className="space-y-2 text-sm text-zinc-700 leading-relaxed">
           <h2 className="text-base font-semibold text-zinc-950">1. No User Accounts</h2>
           <p>
-            DoomsDay does not require registration, passwords, or payment details to browse Lagos showtimes or compare prices.
+            ScreenScout does not require registration, passwords, or payment details to browse Lagos showtimes or compare prices.
           </p>
         </section>
 

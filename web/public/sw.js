@@ -1,6 +1,6 @@
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "DoomsDay Ticket Alert",
+    title: "ScreenScout Ticket Alert",
     body: "Tickets or price updates matched your Lagos watch rule.",
     url: "/",
   };

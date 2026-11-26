@@ -3,8 +3,8 @@ import Link from "next/link";
 import { SiteShell } from "@/components/site-shell";
 
 export const metadata: Metadata = {
-  title: "Terms of Use | DoomsDay",
-  description: "Terms of use and accuracy disclaimers for DoomsDay Lagos Ticket Finder.",
+  title: "Terms of Use | ScreenScout",
+  description: "Terms of use and accuracy disclaimers for ScreenScout Lagos Ticket Finder.",
 };
 
 export default function TermsPage() {
@@ -23,7 +23,7 @@ export default function TermsPage() {
         <section className="space-y-2 text-sm text-zinc-700 leading-relaxed">
           <h2 className="text-base font-semibold text-zinc-950">1. Informational Service Only</h2>
           <p>
-            DoomsDay is an informational movie showtime and ticket-price comparison tool for Lagos cinemas. We are not affiliated with, endorsed by, or acting as a ticketing agent for any cinema chain unless explicitly noted.
+            ScreenScout is an informational movie showtime and ticket-price comparison tool for Lagos cinemas. We are not affiliated with, endorsed by, or acting as a ticketing agent for any cinema chain unless explicitly noted.
           </p>
         </section>
 

@@ -26,7 +26,7 @@ export function SiteShell({
             </div>
             <div>
               <span className="block text-base font-bold tracking-tight text-zinc-950 leading-none">
-                DoomsDay
+                ScreenScout
               </span>
               <span className="block text-[11px] text-zinc-500 mt-0.5">
                 Lagos Ticket Finder
@@ -73,7 +73,7 @@ export function SiteShell({
       <footer className="border-t border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
-            DoomsDay aggregates public Lagos cinema showtimes &amp; prices. We do not sell tickets — bookings happen on each cinema&apos;s official site.
+            ScreenScout aggregates public Lagos cinema showtimes &amp; prices. We do not sell tickets — bookings happen on each cinema&apos;s official site.
           </p>
           <div className="flex flex-wrap items-center gap-3 shrink-0 font-medium text-zinc-600">
             <Link href="/data-sources" className="hover:text-zinc-950 hover:underline">

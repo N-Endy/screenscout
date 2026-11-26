@@ -77,7 +77,7 @@ export function buildWhatsAppShareText(
 ): string {
   const top = showtimes.slice(0, 3);
   if (top.length === 0) {
-    return `Checking showtimes for ${movieTitle} in Lagos on DoomsDay${pageUrl ? `: ${pageUrl}` : ""}`;
+    return `Checking showtimes for ${movieTitle} in Lagos on ScreenScout${pageUrl ? `: ${pageUrl}` : ""}`;
   }
 
   const lines = top.map((s) => {

@@ -15,12 +15,12 @@ export async function generateMetadata({
   try {
     const detail = await fetchCinemaDetail(slug, {}, true);
     return {
-      title: `${detail.cinema.name} Showtimes & Ticket Prices | DoomsDay`,
+      title: `${detail.cinema.name} Showtimes & Ticket Prices | ScreenScout`,
       description: `Check live movie showtimes, ticket prices, and directions for ${detail.cinema.name} (${detail.cinema.area.name}, Lagos).`,
     };
   } catch {
     return {
-      title: "Cinema Showtimes in Lagos | DoomsDay",
+      title: "Cinema Showtimes in Lagos | ScreenScout",
     };
   }
 }

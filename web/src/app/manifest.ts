@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "DoomsDay — Lagos Cinema Ticket Finder",
-    short_name: "DoomsDay",
+    name: "ScreenScout — Lagos Cinema Ticket Finder",
+    short_name: "ScreenScout",
     description:
       "Find the cheapest available movie tickets and live showtimes across Lagos cinemas.",
     start_url: "/",

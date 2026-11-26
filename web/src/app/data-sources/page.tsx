@@ -3,9 +3,9 @@ import Link from "next/link";
 import { SiteShell } from "@/components/site-shell";
 
 export const metadata: Metadata = {
-  title: "Data Sources & Price Accuracy | DoomsDay",
+  title: "Data Sources & Price Accuracy | ScreenScout",
   description:
-    "How DoomsDay collects Lagos cinema showtimes, ticket prices, and availability, and how freshness timestamps work.",
+    "How ScreenScout collects Lagos cinema showtimes, ticket prices, and availability, and how freshness timestamps work.",
 };
 
 export default function DataSourcesPage() {
@@ -26,7 +26,7 @@ export default function DataSourcesPage() {
             1. Independent Aggregator (Not a Ticket Seller)
           </h2>
           <p>
-            DoomsDay does not sell movie tickets, collect ticket payments, or issue QR codes. Every &ldquo;Book on site&rdquo; link sends you directly to the official booking portal operated by that cinema chain.
+            ScreenScout does not sell movie tickets, collect ticket payments, or issue QR codes. Every &ldquo;Book on site&rdquo; link sends you directly to the official booking portal operated by that cinema chain.
           </p>
         </section>
 
@@ -38,7 +38,7 @@ export default function DataSourcesPage() {
             Showtimes, formats, and published ticket prices are collected periodically from public Lagos cinema schedules (including Genesis Cinemas, Silverbird Cinemas, Blue Pictures Cinema, and Filmhouse published pricing pages).
           </p>
           <p>
-            When a cinema&apos;s public schedule omits per-showtime Naira pricing, DoomsDay displays <strong>&ldquo;Price on cinema site&rdquo;</strong> rather than guessing. When prices reflect published base ranges or bundled snack tiers, we label them accordingly.
+            When a cinema&apos;s public schedule omits per-showtime Naira pricing, ScreenScout displays <strong>&ldquo;Price on cinema site&rdquo;</strong> rather than guessing. When prices reflect published base ranges or bundled snack tiers, we label them accordingly.
           </p>
         </section>
 

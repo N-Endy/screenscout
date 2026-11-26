@@ -109,7 +109,7 @@ public sealed class ResendOrLogEmailSender(
         CancellationToken ct = default)
     {
         var apiKey = configuration["Email:ResendApiKey"];
-        var fromAddress = configuration["Email:FromAddress"] ?? "DoomsDay Lagos <alerts@doomsday.local>";
+        var fromAddress = configuration["Email:FromAddress"] ?? "ScreenScout Lagos <alerts@screenscout.local>";
 
         if (string.IsNullOrWhiteSpace(apiKey))
         {
@@ -128,7 +128,7 @@ public sealed class ResendOrLogEmailSender(
               <p style="margin:0 0 16px;color:#3f3f46;">{WebUtility.HtmlEncode(payload.Body)}</p>
               <a href="{WebUtility.HtmlEncode(payload.AbsoluteUrl)}" style="display:inline-block;background:#18181b;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600;">View showtimes &amp; prices</a>
               <p style="margin-top:24px;font-size:12px;color:#71717a;">
-                You asked DoomsDay for movie ticket alerts in Lagos.
+                You asked ScreenScout for movie ticket alerts in Lagos.
                 <a href="{WebUtility.HtmlEncode(payload.UnsubscribeUrl)}">Unsubscribe</a>
               </p>
             </div>

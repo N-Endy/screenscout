@@ -10,6 +10,7 @@ describe("SiteShell", () => {
       </SiteShell>
     );
 
+    expect(screen.getByText("ScreenScout")).toBeInTheDocument();
     expect(screen.getByText("Skip to main content")).toHaveAttribute(
       "href",
       "#main-content"

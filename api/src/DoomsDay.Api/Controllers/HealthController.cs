@@ -67,7 +67,7 @@ public sealed class HealthController(AppDbContext db, TimeProvider timeProvider)
         var payload = new
         {
             status = !dbHealthy ? "unhealthy" : hasStaleConnectors ? "degraded_ingestion" : "ok",
-            service = "doomsday-api",
+            service = "screenscout-api",
             database = dbHealthy ? "connected" : "unreachable",
             activeCinemas,
             lastScrapeAt,
