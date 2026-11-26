@@ -13,6 +13,7 @@ public sealed class CitiesController(AppDbContext db, IMemoryCache cache) : Cont
     public async Task<IActionResult> GetMeta(string citySlug, CancellationToken ct)
     {
         var normalizedSlug = citySlug.Trim().ToLowerInvariant();
+        Response.Headers.CacheControl = "public, max-age=300, stale-while-revalidate=600";
         var cacheKey = $"city_meta:{normalizedSlug}";
 
         if (cache.TryGetValue(cacheKey, out object? cached) && cached is not null)

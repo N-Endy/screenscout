@@ -37,6 +37,7 @@ public sealed class ShowtimesController(
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
+        Response.Headers.CacheControl = "public, max-age=60, stale-while-revalidate=120";
         var citySlug = city.Trim().ToLowerInvariant();
         var boundedPage = Math.Max(1, page);
         var boundedPageSize = Math.Clamp(pageSize, 1, 50);

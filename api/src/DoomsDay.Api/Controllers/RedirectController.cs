@@ -16,6 +16,7 @@ public sealed class RedirectController(
     [EnableRateLimiting("public-read")]
     public async Task<IActionResult> RedirectToBooking(Guid showtimeId, CancellationToken ct)
     {
+        Response.Headers.CacheControl = "no-store";
         var showtime = await db.Showtimes
             .AsNoTracking()
             .Include(s => s.Cinema)

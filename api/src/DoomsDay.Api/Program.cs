@@ -11,6 +11,12 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
+if (builder.Environment.IsProduction())
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole();
+}
+
 var useInMemoryForTests = builder.Configuration.GetValue<bool>("Testing:UseInMemoryDatabase");
 var connectionString = useInMemoryForTests
     ? null
@@ -20,6 +26,7 @@ var enableHangfire = builder.Configuration.GetValue("Hangfire:Enabled", true)
     && !string.IsNullOrWhiteSpace(connectionString);
 
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<CacheVersionTracker>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -126,6 +133,16 @@ if (enableHangfire)
 }
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await next();
+});
 
 app.UseCors("WebFrontend");
 app.UseRateLimiter();

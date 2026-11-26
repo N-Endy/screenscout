@@ -25,6 +25,7 @@ public sealed class CinemasController(
         [FromQuery] double? lng = null,
         CancellationToken ct = default)
     {
+        Response.Headers.CacheControl = "public, max-age=120, stale-while-revalidate=300";
         var citySlug = city.Trim().ToLowerInvariant();
         var cityEntity = await db.Cities
             .AsNoTracking()
