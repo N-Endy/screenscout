@@ -17,7 +17,10 @@
 - [x] **M4:** Mobile-first frontend (search, "Showtimes Near Me", corridor/budget/format filters, List + OpenStreetMap Leaflet views, SSR movie & cinema detail pages, issue reporting, WhatsApp share) + browser verification (`375px` & `1280px`, 0 console errors)
 - [x] **M5:** "Notify Me" alerts (PWA manifest + Service Worker VAPID Web Push, Resend/DevLog Email fallback, `AlertEvaluator` + Hangfire dispatch, `/alerts` + `/alerts/unsubscribe`, `/movies/{slug}/price-history`, featured `Avengers: Doomsday` seed) + 37 API tests, 6 frontend tests, & browser verification (`375px` & `1280px`)
 - [x] **M6:** Hardening (`ProblemDetails`, JSON production logging, security & cache headers, per-connector health/staleness monitoring, SEO `robots.txt` + `sitemap.xml`, `error.tsx`/`not-found.tsx`, skip link accessibility, `/data-sources`, `/privacy`, `/terms`) + 39 API tests, 7 web tests, & browser verification (`375px` & `1280px`)
-- [ ] **M7:** Railway deployment (`postgres`, `api`, `web`), live smoke tests, launch checklist
+- [x] **M7:** Railway deployment (`Postgres`, `api`, `web`), live smoke tests, launch checklist
+  - *Live URLs:* Web `https://web-development-22de49f5.up.railway.app` · API `https://api-development-5d84bdf3.up.railway.app`
+  - *Verified:* Dual-stack container startup, internal `Postgres` & `api.railway.internal` wiring, VAPID Web Push keys enabled, Hangfire live runs (`silverbird`, `blue_pictures`, `genesis` `isStale: false`), `/go/{id}` 302 redirect, `robots.txt` + dynamic `sitemap.xml`, and end-to-end browser checks (`375px` & `1280px`, 0 console/CORS errors).
+  - *Launch Checklist (Optional Before Dec 18 Traffic):* Attach custom domain (update `NEXT_PUBLIC_SITE_URL`, `Cors__AllowedOrigins__0`, `App__FrontendBaseUrl`), set `Email__ResendApiKey` if real outbound emails are desired alongside Web Push.
 
 ## Phase 4: Review & Launch
 - [ ] Security, scraping fragility & bug self-review
