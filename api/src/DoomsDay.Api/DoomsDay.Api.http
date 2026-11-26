@@ -1,0 +1,6 @@
+@DoomsDay.Api_HostAddress = http://localhost:5110
+
+GET {{DoomsDay.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

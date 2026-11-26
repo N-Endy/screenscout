@@ -1,0 +1,72 @@
+using DoomsDay.Api.Data;
+using Hangfire;
+using Hangfire.PostgreSql;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var useInMemoryForTests = builder.Configuration.GetValue<bool>("Testing:UseInMemoryDatabase");
+var enableHangfire = builder.Configuration.GetValue<bool>("Hangfire:Enabled", true) && !useInMemoryForTests && !string.IsNullOrWhiteSpace(connectionString);
+
+builder.Services.AddControllers();
+builder.Services.AddMemoryCache();
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:3000"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("WebFrontend", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
+if (!useInMemoryForTests)
+{
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException(
+            "ConnectionStrings:DefaultConnection must be configured when not running with Testing:UseInMemoryDatabase.");
+    }
+
+    builder.Services.AddDbContext<AppDbContext>(options =>
+        options.UseNpgsql(connectionString));
+}
+
+if (enableHangfire)
+{
+    builder.Services.AddHangfire(config =>
+        config.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(connectionString)));
+
+    builder.Services.AddHangfireServer(options =>
+    {
+        options.WorkerCount = builder.Configuration.GetValue("Hangfire:WorkerCount", 2);
+    });
+}
+
+var app = builder.Build();
+
+app.UseCors("WebFrontend");
+app.MapControllers();
+
+if (app.Configuration.GetValue("Database:AutoMigrateAndSeed", false))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
+    await LagosSeedData.SeedAsync(db);
+}
+
+app.Run();
+
+public partial class Program;
