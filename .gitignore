@@ -13,6 +13,8 @@ Thumbs.db
 # .NET
 **/bin/
 **/obj/
+**/.local/
+**/Library/
 **/*.user
 **/*.suo
 TestResults/
