@@ -24,4 +24,10 @@
     <ProjectReference Include="..\..\src\DoomsDay.Api\DoomsDay.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Fixtures\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>
