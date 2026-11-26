@@ -1,0 +1,24 @@
+# Project TODO & Milestone Roadmap
+
+## Phase 1: Brainstorm & Validate
+- [x] Validate problem, Lagos cinema ecosystem, MVP scope, monetization, and open questions
+- [x] Save workspace rules to `GEMINI.md`
+
+## Phase 2: Plan
+- [x] Produce Phase 2 technical & product plan artifact (`plan.md`)
+- [x] Initialize `DECISIONS.md` and `TODO.md`
+- [x] User approval of Phase 2 Plan
+
+## Phase 3: Build (Target Live Launch: Dec 15, 2026)
+- [x] **M1:** Monorepo scaffolding (`/api`, `/web`, `/docs`), .NET 10 Web API + EF Core + PostgreSQL + Hangfire setup, `InitialCreate` migration, Lagos seed data (`areas`, `cinemas`), Next.js + Tailwind + TanStack Query + Vitest, GitHub Actions CI
+  - *Note:* EF migration generated cleanly (`20261126103235_InitialCreate`); needs live PostgreSQL instance (local Postgres server or Railway Postgres) to run `dotnet ef database update` locally.
+- [ ] **M2:** `ICinemaConnector` pipeline + Connector #1 (`reach_cinema`) E2E -> Filmhouse, Genesis, Silverbird/Viva/EbonyLife + fixture tests
+- [ ] **M3:** Search/query API (`/movies`, `/showtimes/search`, `/cinemas`, `/go/{id}`, `/report`) + caching + integration tests
+- [ ] **M4:** Mobile-first frontend (search, filters, List + OpenStreetMap view, SSR movie & cinema pages, WhatsApp share) + browser verification (`375px` & desktop)
+- [ ] **M5:** "Notify Me" alerts (PWA Web Push + Email fallback + Hangfire matcher + unsubscribe)
+- [ ] **M6:** Hardening (rate limits, logging, SEO, accessibility, legal/disclaimer pages)
+- [ ] **M7:** Railway deployment (`postgres`, `api`, `web`), live smoke tests, launch checklist
+
+## Phase 4: Review & Launch
+- [ ] Security, scraping fragility & bug self-review
+- [ ] Post-launch monitoring plan & prioritized backlog (seat counts, Abuja/PH, affiliate tracking)
