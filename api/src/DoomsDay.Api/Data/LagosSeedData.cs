@@ -130,5 +130,28 @@ public static class LagosSeedData
         }
 
         await db.SaveChangesAsync(ct);
+
+        // Seed featured upcoming blockbuster so users can set opening-night alerts before showtimes drop
+        const string doomsdaySlug = "avengers-doomsday";
+        var doomsday = await db.Movies.FirstOrDefaultAsync(m => m.Slug == doomsdaySlug, ct);
+        if (doomsday is null)
+        {
+            db.Movies.Add(new Movie
+            {
+                Id = Guid.Parse("44444444-4444-4444-4444-444444444401"),
+                Slug = doomsdaySlug,
+                Title = "Avengers: Doomsday",
+                NormalizedTitle = "avengers doomsday",
+                ReleaseDate = new DateOnly(2026, 12, 18),
+                IsFeatured = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+        }
+        else if (!doomsday.IsFeatured)
+        {
+            doomsday.IsFeatured = true;
+            await db.SaveChangesAsync(ct);
+        }
     }
 }

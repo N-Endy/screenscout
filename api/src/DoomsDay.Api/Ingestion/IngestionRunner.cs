@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using DoomsDay.Api.Alerts;
 using DoomsDay.Api.Data;
 using DoomsDay.Api.Domain;
 using DoomsDay.Api.Services;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 
 namespace DoomsDay.Api.Ingestion;
@@ -11,7 +13,9 @@ public sealed class IngestionRunner(
     IEnumerable<ICinemaConnector> connectors,
     TimeProvider timeProvider,
     ILogger<IngestionRunner> logger,
-    CacheVersionTracker? cacheVersion = null)
+    CacheVersionTracker? cacheVersion = null,
+    AlertEvaluator? alertEvaluator = null,
+    IBackgroundJobClient? backgroundJobs = null)
 {
     public async Task<IReadOnlyList<IngestionRunSummary>> RunConnectorAsync(
         string connectorKey,
@@ -24,6 +28,7 @@ public sealed class IngestionRunner(
 
         var query = db.Cinemas
             .Include(c => c.City)
+            .Include(c => c.Area)
             .Where(c => c.IsActive && c.ConnectorKey == connector.ConnectorKey);
 
         if (!string.IsNullOrWhiteSpace(cinemaSlug))
@@ -88,7 +93,7 @@ public sealed class IngestionRunner(
             var scraped = await connector.FetchShowtimesAsync(target, ct);
             var now = timeProvider.GetUtcNow();
 
-            var (updated, deactivated) = await UpsertShowtimesAsync(
+            var (updated, deactivated, changeEvents) = await UpsertShowtimesAsync(
                 cinema,
                 connector.ConnectorKey,
                 scraped,
@@ -108,6 +113,19 @@ public sealed class IngestionRunner(
 
             await db.SaveChangesAsync(ct);
             cacheVersion?.Bump();
+
+            if (changeEvents.Count > 0)
+            {
+                if (backgroundJobs is not null)
+                {
+                    backgroundJobs.Enqueue<AlertDispatchJob>(job =>
+                        job.ProcessEventsAsync(changeEvents, CancellationToken.None));
+                }
+                else if (alertEvaluator is not null)
+                {
+                    await alertEvaluator.ProcessEventsAsync(changeEvents, ct);
+                }
+            }
 
             logger.LogInformation(
                 "Ingested {ConnectorKey}/{CinemaSlug}: found={Found}, updated={Updated}, deactivated={Deactivated} in {DurationMs}ms",
@@ -156,7 +174,7 @@ public sealed class IngestionRunner(
         }
     }
 
-    private async Task<(int Updated, int Deactivated)> UpsertShowtimesAsync(
+    private async Task<(int Updated, int Deactivated, List<ShowtimeChangeEvent> ChangeEvents)> UpsertShowtimesAsync(
         Cinema cinema,
         string sourceKey,
         IReadOnlyList<ScrapedShowtime> scraped,
@@ -165,6 +183,7 @@ public sealed class IngestionRunner(
         CancellationToken ct)
     {
         var updatedCount = 0;
+        var changeEvents = new List<ShowtimeChangeEvent>();
 
         // Preload existing movies & aliases for fast resolution
         var aliases = await db.MovieAliases
@@ -310,6 +329,25 @@ public sealed class IngestionRunner(
                 }
                 touchedShowtimeIds.Add(created.Id);
                 updatedCount++;
+
+                if (created.AvailabilityStatus != AvailabilityStatus.SoldOut && created.StartsAtUtc > now)
+                {
+                    changeEvents.Add(new ShowtimeChangeEvent(
+                        created.Id,
+                        cinema.Id,
+                        cinema.AreaId,
+                        cinema.CityId,
+                        movie.Id,
+                        movie.Slug,
+                        movie.Title,
+                        cinema.Name,
+                        cinema.Area?.Name ?? string.Empty,
+                        created.StartsAtUtc,
+                        created.Format,
+                        created.PriceKobo,
+                        created.AvailabilityStatus,
+                        ShowtimeChangeKind.NewShowtime));
+                }
             }
             else
             {
@@ -317,6 +355,9 @@ public sealed class IngestionRunner(
 
                 if (existing.PayloadHash != hash || !existing.IsActive)
                 {
+                    var prevAvailability = existing.AvailabilityStatus;
+                    var prevPrice = existing.PriceKobo;
+
                     existing.MovieId = movie.Id;
                     existing.StartsAtUtc = normalizedItem.StartsAtUtc.ToUniversalTime();
                     existing.Format = normalizedItem.Format;
@@ -340,6 +381,26 @@ public sealed class IngestionRunner(
                         AvailabilityStatus = existing.AvailabilityStatus,
                         CapturedAt = now
                     });
+
+                    if (existing.StartsAtUtc > now && existing.AvailabilityStatus != AvailabilityStatus.SoldOut)
+                    {
+                        if (prevAvailability == AvailabilityStatus.SoldOut)
+                        {
+                            changeEvents.Add(new ShowtimeChangeEvent(
+                                existing.Id, cinema.Id, cinema.AreaId, cinema.CityId,
+                                movie.Id, movie.Slug, movie.Title, cinema.Name, cinema.Area?.Name ?? string.Empty,
+                                existing.StartsAtUtc, existing.Format, existing.PriceKobo,
+                                existing.AvailabilityStatus, ShowtimeChangeKind.Reopened));
+                        }
+                        else if (prevPrice is int oldKobo && existing.PriceKobo is int newKobo && newKobo < oldKobo)
+                        {
+                            changeEvents.Add(new ShowtimeChangeEvent(
+                                existing.Id, cinema.Id, cinema.AreaId, cinema.CityId,
+                                movie.Id, movie.Slug, movie.Title, cinema.Name, cinema.Area?.Name ?? string.Empty,
+                                existing.StartsAtUtc, existing.Format, existing.PriceKobo,
+                                existing.AvailabilityStatus, ShowtimeChangeKind.PriceDrop));
+                        }
+                    }
 
                     updatedCount++;
                 }
@@ -367,7 +428,7 @@ public sealed class IngestionRunner(
             }
         }
 
-        return (updatedCount, deactivatedCount);
+        return (updatedCount, deactivatedCount, changeEvents);
     }
 
     private static string CompositeKey(Guid movieId, DateTimeOffset startsAtUtc, string format, string? seatTier) =>

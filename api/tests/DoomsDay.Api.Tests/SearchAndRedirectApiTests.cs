@@ -18,17 +18,21 @@ public sealed class SearchAndRedirectApiTests
 
         var now = DateTimeOffset.UtcNow;
 
-        var movie = new Movie
+        var movie = await db.Movies.FirstOrDefaultAsync(m => m.Slug == "avengers-doomsday");
+        if (movie is null)
         {
-            Id = Guid.NewGuid(),
-            Slug = "avengers-doomsday",
-            Title = "Avengers: Doomsday",
-            NormalizedTitle = "avengers doomsday",
-            RuntimeMinutes = 165,
-            IsFeatured = true,
-            CreatedAt = now
-        };
-        db.Movies.Add(movie);
+            movie = new Movie
+            {
+                Id = Guid.NewGuid(),
+                Slug = "avengers-doomsday",
+                Title = "Avengers: Doomsday",
+                NormalizedTitle = "avengers doomsday",
+                RuntimeMinutes = 165,
+                IsFeatured = true,
+                CreatedAt = now
+            };
+            db.Movies.Add(movie);
+        }
 
         var genesisMaryland = await db.Cinemas.FirstAsync(c => c.Slug == "genesis-maryland");
         var silverbirdVi = await db.Cinemas.FirstAsync(c => c.Slug == "silverbird-galleria-vi");

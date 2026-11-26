@@ -1,11 +1,11 @@
 using System.Threading.RateLimiting;
+using DoomsDay.Api.Alerts;
 using DoomsDay.Api.Data;
 using DoomsDay.Api.Ingestion;
 using DoomsDay.Api.Ingestion.Connectors;
 using DoomsDay.Api.Services;
 using Hangfire;
 using Hangfire.PostgreSql;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,12 +47,30 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromHours(1),
                 QueueLimit = 0
             }));
+
+    options.AddPolicy("alerts", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 15,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0
+            }));
 });
 
 builder.Services.AddHttpClient<PoliteHttpFetcher>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);
 });
+builder.Services.AddHttpClient<IEmailSender, ResendOrLogEmailSender>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+
+builder.Services.AddSingleton<IWebPushSender, VapidWebPushSender>();
+builder.Services.AddScoped<AlertEvaluator>();
+builder.Services.AddScoped<AlertDispatchJob>();
 
 builder.Services.AddScoped<ICinemaConnector, GenesisConnector>();
 builder.Services.AddScoped<ICinemaConnector, SilverbirdConnector>();

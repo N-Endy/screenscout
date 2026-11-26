@@ -408,6 +408,37 @@ public sealed class MoviesController(
         });
     }
 
+    [HttpGet("{slug}/price-history")]
+    public async Task<IActionResult> GetPriceHistory(string slug, CancellationToken ct = default)
+    {
+        var movieSlug = slug.Trim().ToLowerInvariant();
+        var movie = await db.Movies.AsNoTracking().FirstOrDefaultAsync(m => m.Slug == movieSlug, ct);
+        if (movie is null)
+        {
+            return NotFound(new { error = $"Movie '{slug}' not found." });
+        }
+
+        var snapshots = await db.PriceSnapshots
+            .AsNoTracking()
+            .Where(p => p.Showtime.MovieId == movie.Id && p.PriceKobo != null)
+            .OrderByDescending(p => p.CapturedAt)
+            .Take(100)
+            .Select(p => new
+            {
+                p.ShowtimeId,
+                cinemaName = p.Showtime.Cinema.Name,
+                p.Showtime.Format,
+                p.Showtime.StartsAtUtc,
+                p.PriceKobo,
+                priceKind = p.PriceKind.ToString(),
+                availabilityStatus = p.AvailabilityStatus.ToString(),
+                p.CapturedAt
+            })
+            .ToListAsync(ct);
+
+        return Ok(new { movieSlug = movie.Slug, movieTitle = movie.Title, snapshots });
+    }
+
     private sealed record MovieListItemDto(
         Guid Id,
         string Slug,
