@@ -29,7 +29,7 @@ dotnet ef database update --project src/DoomsDay.Api
 cd api
 dotnet run --project src/DoomsDay.Api
 ```
-Health check: `GET http://localhost:5000/api/v1/health` (or the port printed by Kestrel).
+Health check: `GET http://localhost:5110/api/v1/health` (or the port printed by Kestrel).
 
 ### 3. Frontend Web (`/web`)
 ```bash
