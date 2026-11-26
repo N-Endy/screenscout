@@ -14,7 +14,7 @@
   - *Verified:* EF Core `InitialCreate` migration, Hangfire PostgreSQL tables, and 15 Lagos cinemas seeded & live-tested against Railway dev Postgres (`doomsday` / `development`).
 - [x] **M2:** `ICinemaConnector` pipeline + Connector #1 (`genesis`) E2E -> `silverbird`, `blue_pictures`, and `filmhouse-prices` + Hangfire recurring jobs + real HTML fixture tests (150 live Lagos showtimes verified in Railway Postgres)
 - [x] **M3:** Search/query API (`/movies`, `/movies/{slug}`, `/showtimes/search`, `/cinemas`, `/cinemas/{slug}`, `/go/{id}`, `/report`) + Haversine distance + freshness rules + rate limiting + 33 passing API tests & live Railway verification
-- [ ] **M4:** Mobile-first frontend (search, filters, List + OpenStreetMap view, SSR movie & cinema pages, WhatsApp share) + browser verification (`375px` & desktop)
+- [x] **M4:** Mobile-first frontend (search, "Showtimes Near Me", corridor/budget/format filters, List + OpenStreetMap Leaflet views, SSR movie & cinema detail pages, issue reporting, WhatsApp share) + browser verification (`375px` & `1280px`, 0 console errors)
 - [ ] **M5:** "Notify Me" alerts (PWA Web Push + Email fallback + Hangfire matcher + unsubscribe)
 - [ ] **M6:** Hardening (rate limits, logging, SEO, accessibility, legal/disclaimer pages)
 - [ ] **M7:** Railway deployment (`postgres`, `api`, `web`), live smoke tests, launch checklist
