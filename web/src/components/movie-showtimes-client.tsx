@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Bell,
   Check,
   Clock,
   ExternalLink,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { CinemaMap } from "@/components/cinema-map";
 import { MoviePoster } from "@/components/movie-poster";
+import { NotifyMeModal } from "@/components/notify-me-modal";
 import { ReportIssueModal } from "@/components/report-issue-modal";
 import { AvailabilityBadge, FreshnessBadge } from "@/components/status-badges";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +52,7 @@ export function MovieShowtimesClient({
     lng: number;
   } | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
   const [reportingShowtime, setReportingShowtime] = useState<{
     id: string;
     cinemaName: string;
@@ -217,6 +220,10 @@ export function MovieShowtimesClient({
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => setNotifyOpen(true)}>
+                <Bell className="h-3.5 w-3.5" />
+                Notify me
+              </Button>
               <Button variant="outline" size="sm" onClick={requestGeo}>
                 <Navigation className="h-3.5 w-3.5" />
                 {userLocation ? "Distance active" : "Use my location"}
@@ -364,8 +371,12 @@ export function MovieShowtimesClient({
             No showtimes listed yet for those filters.
           </p>
           <p className="mt-1 text-xs text-zinc-500">
-            Cinemas release weekly schedules in batches — try clearing date/area filters, or check back shortly.
+            Cinemas release weekly schedules in batches — set a free alert and we&apos;ll ping you when tickets go live.
           </p>
+          <Button className="mt-4" size="sm" onClick={() => setNotifyOpen(true)}>
+            <Bell className="h-3.5 w-3.5" />
+            Notify me when tickets drop
+          </Button>
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -453,6 +464,16 @@ export function MovieShowtimesClient({
           cinemaName={reportingShowtime.cinemaName}
           localTime={reportingShowtime.localTime}
           onClose={() => setReportingShowtime(null)}
+        />
+      )}
+
+      {notifyOpen && (
+        <NotifyMeModal
+          movieId={detail.movie.id}
+          movieSlug={detail.movie.slug}
+          movieTitle={detail.movie.title}
+          areas={resolvedMeta?.areas ?? []}
+          onClose={() => setNotifyOpen(false)}
         />
       )}
     </div>

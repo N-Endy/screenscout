@@ -1,0 +1,21 @@
+import type { MetadataRoute } from "next";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: "DoomsDay — Lagos Cinema Ticket Finder",
+    short_name: "DoomsDay",
+    description:
+      "Find the cheapest available movie tickets and live showtimes across Lagos cinemas.",
+    start_url: "/",
+    display: "standalone",
+    background_color: "#fafafa",
+    theme_color: "#09090b",
+    icons: [
+      {
+        src: "/icon.svg",
+        sizes: "any",
+        type: "image/svg+xml",
+      },
+    ],
+  };
+}

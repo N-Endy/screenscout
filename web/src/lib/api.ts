@@ -176,3 +176,65 @@ export async function reportShowtimeIssue(
 
   return res.json();
 }
+
+export function fetchVapidPublicKey(): Promise<{
+  enabled: boolean;
+  publicKey: string | null;
+}> {
+  return apiGet("/api/v1/alerts/vapid-public-key", false);
+}
+
+export async function createAlertSubscription(payload: {
+  citySlug?: string;
+  movieId?: string;
+  movieSlug?: string;
+  cinemaId?: string;
+  areaSlug?: string;
+  maxPriceNgn?: number;
+  channel: "WebPush" | "Email" | "Both";
+  email?: string;
+  pushSubscription?: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  };
+}): Promise<{
+  id: string;
+  movieSlug: string;
+  movieTitle: string;
+  channel: string;
+  unsubscribeToken: string;
+}> {
+  const res = await fetch(`${getPublicApiBaseUrl()}/api/v1/alerts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ citySlug: "lagos", ...payload }),
+  });
+
+  if (!res.ok) {
+    const err = await res
+      .json()
+      .catch(() => ({ error: "Could not save alert." }));
+    throw new Error(err.error || `Failed (${res.status})`);
+  }
+
+  return res.json();
+}
+
+export async function unsubscribeAlert(
+  token: string
+): Promise<{ unsubscribed: boolean }> {
+  const res = await fetch(`${getPublicApiBaseUrl()}/api/v1/alerts/unsubscribe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+
+  if (!res.ok) {
+    const err = await res
+      .json()
+      .catch(() => ({ error: "Unsubscribe failed." }));
+    throw new Error(err.error || `Failed (${res.status})`);
+  }
+
+  return res.json();
+}

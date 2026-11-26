@@ -15,7 +15,7 @@
 - [x] **M2:** `ICinemaConnector` pipeline + Connector #1 (`genesis`) E2E -> `silverbird`, `blue_pictures`, and `filmhouse-prices` + Hangfire recurring jobs + real HTML fixture tests (150 live Lagos showtimes verified in Railway Postgres)
 - [x] **M3:** Search/query API (`/movies`, `/movies/{slug}`, `/showtimes/search`, `/cinemas`, `/cinemas/{slug}`, `/go/{id}`, `/report`) + Haversine distance + freshness rules + rate limiting + 33 passing API tests & live Railway verification
 - [x] **M4:** Mobile-first frontend (search, "Showtimes Near Me", corridor/budget/format filters, List + OpenStreetMap Leaflet views, SSR movie & cinema detail pages, issue reporting, WhatsApp share) + browser verification (`375px` & `1280px`, 0 console errors)
-- [ ] **M5:** "Notify Me" alerts (PWA Web Push + Email fallback + Hangfire matcher + unsubscribe)
+- [x] **M5:** "Notify Me" alerts (PWA manifest + Service Worker VAPID Web Push, Resend/DevLog Email fallback, `AlertEvaluator` + Hangfire dispatch, `/alerts` + `/alerts/unsubscribe`, `/movies/{slug}/price-history`, featured `Avengers: Doomsday` seed) + 37 API tests, 6 frontend tests, & browser verification (`375px` & `1280px`)
 - [ ] **M6:** Hardening (rate limits, logging, SEO, accessibility, legal/disclaimer pages)
 - [ ] **M7:** Railway deployment (`postgres`, `api`, `web`), live smoke tests, launch checklist
 

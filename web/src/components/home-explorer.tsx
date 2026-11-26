@@ -460,13 +460,16 @@ export function HomeExplorer({
                     <div className="mt-2 pt-2 border-t border-zinc-100">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-sm font-bold text-emerald-800">
-                          {movie.lowestPriceKobo !== null
-                            ? `From ${formatNaira(movie.lowestPriceKobo)}`
-                            : "Price on site"}
+                          {movie.activeShowtimeCount === 0
+                            ? "Upcoming · Notify me"
+                            : movie.lowestPriceKobo !== null
+                              ? `From ${formatNaira(movie.lowestPriceKobo)}`
+                              : "Price on site"}
                         </span>
                         <span className="text-[11px] font-medium text-zinc-600">
-                          {movie.availableCinemaCount} cinema
-                          {movie.availableCinemaCount === 1 ? "" : "s"}
+                          {movie.activeShowtimeCount === 0
+                            ? movie.releaseDate ?? "Soon"
+                            : `${movie.availableCinemaCount} cinema${movie.availableCinemaCount === 1 ? "" : "s"}`}
                         </span>
                       </div>
                       {movie.earliestStartsAtUtc && (
