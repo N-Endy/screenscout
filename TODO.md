@@ -39,7 +39,7 @@
 - [x] Railway `Deployment.failed` / `Deployment.crashed` / `Deployment.oom_killed` webhook (configured on `screenscout` project via private `ntfy.sh` push topic; verified HTTP 200 via `test-webhook`)
 
 ## Post-MVP Features
-- [x] **Seat-tier / format pricing breakdown (`IMAX`, `MX4D`, `D-Box`, `VIP`, `3D`, `2D`):**
-  - Added `CinemaPriceTier` entity + `AddCinemaPriceTiers` EF Core migration, seeded branch-rate backfill, normalized Filmhouse `"₦7.500"` -> `750,000` kobo (`₦7,500`), and deduplicated `"VIP · VIP"` seat tiers via `ExperienceHelper`.
+- [x] **Seat-tier / format pricing breakdown (`2D`, `VIP`, `VVIP`, live-feed tiers):**
+  - Added `CinemaPriceTier` entity + `AddCinemaPriceTiers` EF Core migration populated strictly from live-feed connectors (`SyncConnectorPriceTiersAsync`), removed unverified static Filmhouse `/ticket-prices` rates (`₦10,000` listed vs `₦12,000+` live checkout) & `ingest-filmhouse-prices` recurring job so cinemas without live feeds stay `Price on cinema site` / `View schedule`, and deduplicated `"VIP · VIP"` seat tiers via `ExperienceHelper`.
   - Exposed `formats` on `/api/v1/cities/{citySlug}/meta`, `?format=` filtering on `/movies`, `/movies/{slug}`, `/showtimes/search`, `/cinemas`, plus `tierBreakdown` & `priceTiers`.
-  - Added `FormatFilterPills`, `PublishedPriceTiersGrid`, interactive `Format & Seat-Tier Breakdown` cards, SSR `no-store` fetch alignment, and `keepPreviousData` smooth transitions (46 API tests + 11 web tests + `375px` & `1280px` browser verification passing).
+  - Added `FormatFilterPills`, live-feed `PublishedPriceTiersGrid`, interactive `Format & Seat-Tier Breakdown` cards, SSR `no-store` fetch alignment, and `keepPreviousData` smooth transitions.
