@@ -216,7 +216,7 @@ export function NotifyMeModal({
 
             {!pushAvailable && (
               <p className="text-[11px] text-zinc-500">
-                Browser Push activates once VAPID keys are configured on the server; Email alerts work immediately.
+                On iPhone/iPad Safari, tap Share → Add to Home Screen to unlock Browser Push, or use Email alerts above.
               </p>
             )}
 

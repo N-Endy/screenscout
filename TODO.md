@@ -25,3 +25,10 @@
 ## Phase 4: Review & Launch
 - [x] Security, scraping fragility & bug self-review (added SSRF push-endpoint domain/length guard in `BookingRedirectGuard.IsAllowedPushEndpoint` + `AlertsController`, reduced EF Core SQL log noise in `appsettings.json`, 44 API tests + 7 web tests passing)
 - [x] Post-launch monitoring plan & prioritized backlog (documented in `docs/operations-and-backlog.md`)
+
+## Post-Launch Gap Remediation
+- [x] **Step 1:** Fix `HealthController` per-connector `lastSuccessAt` query + add `isBlocked`, WAT-aware Hangfire cadence, `Retry-After` handling, and inter-branch jitter
+- [x] **Step 2:** `MailKit` multi-port SMTP (`587 -> 465` fallback) + `POST /api/v1/admin/ingest/test-email` container verification endpoint
+- [x] **Step 3:** Audit Filmhouse (`403`), EbonyLife (`401 Bearer`), Sky (`-> reachcinema.io 401`) public feeds and document findings in `DECISIONS.md`
+- [x] **Step 4:** Export PNG PWA icons (`192x192`, `512x512`, `apple-touch-icon.png`), wire into `manifest.ts` + `layout.tsx`, and add iOS Home Screen Web Push guidance
+- [ ] **Step 5:** Connect GitHub `origin` remote, push `main`, and verify CI + Railway GitHub auto-deploy (awaiting GitHub repo URL)

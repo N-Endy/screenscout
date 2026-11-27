@@ -3,7 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Mail;
 using System.Text;
 using System.Text.Json;
+using MailKit.Security;
+using MimeKit;
 using WebPush;
+using MailKitSmtpClient = MailKit.Net.Smtp.SmtpClient;
 
 namespace DoomsDay.Api.Alerts;
 
@@ -35,12 +38,26 @@ public interface IWebPushSender
         CancellationToken ct = default);
 }
 
+public sealed record EmailSendResult(
+    EmailDeliveryMode Mode,
+    bool Sent,
+    string? Error = null);
+
 public interface IEmailSender
 {
     Task SendAsync(
         string toEmail,
         AlertNotificationPayload payload,
         CancellationToken ct = default);
+
+    async Task<EmailSendResult> SendDetailedAsync(
+        string toEmail,
+        AlertNotificationPayload payload,
+        CancellationToken ct = default)
+    {
+        await SendAsync(toEmail, payload, ct);
+        return new EmailSendResult(EmailDeliveryMode.DevLog, true);
+    }
 }
 
 public sealed class VapidWebPushSender(
@@ -127,30 +144,36 @@ public sealed class ResendOrLogEmailSender(
         return EmailDeliveryMode.DevLog;
     }
 
-    public async Task SendAsync(
+    public Task SendAsync(
+        string toEmail,
+        AlertNotificationPayload payload,
+        CancellationToken ct = default) =>
+        SendDetailedAsync(toEmail, payload, ct);
+
+    public async Task<EmailSendResult> SendDetailedAsync(
         string toEmail,
         AlertNotificationPayload payload,
         CancellationToken ct = default)
     {
         var html = BuildHtmlBody(payload);
 
-        switch (ResolveMode())
+        return ResolveMode() switch
         {
-            case EmailDeliveryMode.Resend:
-                await SendViaResendAsync(toEmail, payload, html, ct);
-                break;
-            case EmailDeliveryMode.Smtp:
-                await SendViaSmtpAsync(toEmail, payload, html, ct);
-                break;
-            default:
-                logger.LogInformation(
-                    "[Email DevLog] To={ToEmail} | Subject={Title} | Body={Body} | Link={Url} | Unsubscribe={Unsub}",
-                    toEmail, payload.Title, payload.Body, payload.AbsoluteUrl, payload.UnsubscribeUrl);
-                break;
-        }
+            EmailDeliveryMode.Resend => await SendViaResendAsync(toEmail, payload, html, ct),
+            EmailDeliveryMode.Smtp => await SendViaSmtpAsync(toEmail, payload, html, ct),
+            _ => LogDevEmail(toEmail, payload)
+        };
     }
 
-    private async Task SendViaResendAsync(
+    private EmailSendResult LogDevEmail(string toEmail, AlertNotificationPayload payload)
+    {
+        logger.LogInformation(
+            "[Email DevLog] To={ToEmail} | Subject={Title} | Body={Body} | Link={Url} | Unsubscribe={Unsub}",
+            toEmail, payload.Title, payload.Body, payload.AbsoluteUrl, payload.UnsubscribeUrl);
+        return new EmailSendResult(EmailDeliveryMode.DevLog, false, "No email provider configured (logged to stdout).");
+    }
+
+    private async Task<EmailSendResult> SendViaResendAsync(
         string toEmail,
         AlertNotificationPayload payload,
         string html,
@@ -178,15 +201,18 @@ public sealed class ResendOrLogEmailSender(
             {
                 var err = await resp.Content.ReadAsStringAsync(ct);
                 logger.LogWarning("Resend email delivery failed ({StatusCode}): {Error}", (int)resp.StatusCode, err);
+                return new EmailSendResult(EmailDeliveryMode.Resend, false, $"HTTP {(int)resp.StatusCode}: {err}");
             }
+            return new EmailSendResult(EmailDeliveryMode.Resend, true);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Resend email delivery threw an exception.");
+            return new EmailSendResult(EmailDeliveryMode.Resend, false, ex.Message);
         }
     }
 
-    private async Task SendViaSmtpAsync(
+    private async Task<EmailSendResult> SendViaSmtpAsync(
         string toEmail,
         AlertNotificationPayload payload,
         string html,
@@ -197,39 +223,57 @@ public sealed class ResendOrLogEmailSender(
         {
             host = "smtp.gmail.com";
         }
+        host = host.Trim();
 
-        var port = configuration.GetValue("Email:SmtpPort", 587);
+        var ports = ResolveSmtpPorts(configuration);
         var username = configuration["Email:SmtpUsername"]!.Trim();
         var password = configuration["Email:SmtpPassword"]!;
         var fromAddress = ResolveSmtpFromAddress(username);
 
-        try
-        {
-            using var message = new MailMessage
-            {
-                From = fromAddress,
-                Subject = payload.Title,
-                Body = html,
-                IsBodyHtml = true
-            };
-            message.To.Add(new MailAddress(toEmail));
-            message.Headers.Add("List-Unsubscribe", $"<{payload.UnsubscribeUrl}>");
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(fromAddress.DisplayName, fromAddress.Address));
+        message.To.Add(MailboxAddress.Parse(toEmail));
+        message.Subject = payload.Title;
+        message.Body = new TextPart("html") { Text = html };
+        message.Headers.Add(HeaderId.ListUnsubscribe, $"<{payload.UnsubscribeUrl}>");
 
-            using var client = new SmtpClient(host.Trim(), port)
-            {
-                EnableSsl = true,
-                DeliveryMethod = SmtpDeliveryMethod.Network,
-                UseDefaultCredentials = false,
-                Credentials = new NetworkCredential(username, password),
-                Timeout = 10_000
-            };
-
-            await client.SendMailAsync(message, ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        string? lastError = null;
+        foreach (var port in ports)
         {
-            logger.LogWarning(ex, "SMTP email delivery via {Host}:{Port} failed.", host, port);
+            var secureOption = port == 465
+                ? SecureSocketOptions.SslOnConnect
+                : SecureSocketOptions.StartTls;
+
+            try
+            {
+                using var client = new MailKitSmtpClient { Timeout = 10_000 };
+                await client.ConnectAsync(host, port, secureOption, ct);
+                await client.AuthenticateAsync(username, password, ct);
+                await client.SendAsync(new MailKit.SendRequest(message), ct);
+                await client.DisconnectAsync(true, ct);
+                return new EmailSendResult(EmailDeliveryMode.Smtp, true);
+            }
+            catch (AuthenticationException ex)
+            {
+                logger.LogWarning(ex, "SMTP authentication failed via {Host}:{Port}.", host, port);
+                return new EmailSendResult(EmailDeliveryMode.Smtp, false, $"{host}:{port} auth failed: {ex.Message}");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                lastError = $"{host}:{port} -> {ex.Message}";
+                logger.LogWarning(ex, "SMTP email delivery via {Host}:{Port} failed.", host, port);
+            }
         }
+
+        return new EmailSendResult(EmailDeliveryMode.Smtp, false, lastError ?? "SMTP delivery failed.");
+    }
+
+    public static int[] ResolveSmtpPorts(IConfiguration configuration)
+    {
+        var configuredPort = configuration.GetValue<int?>("Email:SmtpPort");
+        return configuredPort is int port && port > 0
+            ? [port]
+            : [587, 465];
     }
 
     public MailAddress ResolveSmtpFromAddress(string smtpUsername)

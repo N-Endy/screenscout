@@ -44,8 +44,8 @@ public sealed class IngestionRunner(
         {
             if (i > 0)
             {
-                // Polite inter-branch spacing
-                await Task.Delay(TimeSpan.FromMilliseconds(750), ct);
+                // Polite jittered inter-branch spacing
+                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(1200, 2201)), ct);
             }
 
             var summary = await RunSingleCinemaAsync(connector, cinemas[i], ct);

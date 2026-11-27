@@ -41,6 +41,13 @@ public sealed class PoliteHttpFetcher(HttpClient httpClient, ILogger<PoliteHttpF
 
                 if (response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500)
                 {
+                    var retryAfter = response.Headers.RetryAfter?.Delta;
+                    if (retryAfter is TimeSpan serverDelay && serverDelay > TimeSpan.Zero && attempt < RetryDelays.Length)
+                    {
+                        var clamped = serverDelay > TimeSpan.FromSeconds(10) ? TimeSpan.FromSeconds(10) : serverDelay;
+                        await Task.Delay(clamped, ct);
+                    }
+
                     lastException = new HttpRequestException(
                         $"Transient HTTP {(int)response.StatusCode} from {url}",
                         null,

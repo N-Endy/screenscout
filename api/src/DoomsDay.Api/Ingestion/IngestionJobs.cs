@@ -25,25 +25,45 @@ public sealed class IngestionJobs(
 
     public static void RegisterRecurringJobs(IRecurringJobManager recurringJobs)
     {
-        // Staggered every 20 minutes across the hour so a single container avoids load spikes
+        var lagosTz = ResolveLagosTimeZone();
+        var watOptions = new RecurringJobOptions { TimeZone = lagosTz };
+
+        // Hourly staggered runs during Lagos daytime/evening (08:00-23:59 WAT) + one overnight refresh (03:00 WAT)
+        // to stay well within freshness budgets while avoiding aggressive cloud-IP polling cadence.
         recurringJobs.AddOrUpdate<IngestionJobs>(
             "ingest-genesis",
             j => j.RunGenesisAsync(CancellationToken.None),
-            "0,20,40 * * * *");
+            "0 3,8-23 * * *",
+            watOptions);
 
         recurringJobs.AddOrUpdate<IngestionJobs>(
             "ingest-silverbird",
             j => j.RunSilverbirdAsync(CancellationToken.None),
-            "5,25,45 * * * *");
+            "15 3,8-23 * * *",
+            watOptions);
 
         recurringJobs.AddOrUpdate<IngestionJobs>(
             "ingest-blue-pictures",
             j => j.RunBluePicturesAsync(CancellationToken.None),
-            "10,30,50 * * * *");
+            "30 3,8-23 * * *",
+            watOptions);
 
         recurringJobs.AddOrUpdate<IngestionJobs>(
             "ingest-filmhouse-prices",
             j => j.RunFilmhousePricesAsync(CancellationToken.None),
-            "15 */6 * * *");
+            "45 4,10,16,22 * * *",
+            watOptions);
+    }
+
+    private static TimeZoneInfo ResolveLagosTimeZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Africa/Lagos");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.Utc;
+        }
     }
 }

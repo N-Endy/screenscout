@@ -57,6 +57,71 @@ public sealed class HardeningTests
         Assert.True(json.GetProperty("connectors")[0].GetProperty("isStale").GetBoolean());
     }
 
+    [Fact]
+    public async Task HealthEndpoint_PreservesOlderLastSuccessBeyondGlobal50Runs()
+    {
+        await using var factory = new TestWebAppFactory();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var oldSuccess = DateTimeOffset.UtcNow.AddHours(-3);
+            db.ScrapeRuns.Add(new ScrapeRun
+            {
+                Id = Guid.NewGuid(),
+                ConnectorKey = "silverbird",
+                StartedAt = oldSuccess.AddSeconds(-5),
+                FinishedAt = oldSuccess,
+                Status = ScrapeStatus.Succeeded,
+                ItemsFound = 12,
+                ItemsUpdated = 4,
+                DurationMs = 1500
+            });
+            db.ScrapeRuns.Add(new ScrapeRun
+            {
+                Id = Guid.NewGuid(),
+                ConnectorKey = "silverbird",
+                StartedAt = DateTimeOffset.UtcNow.AddMinutes(-15),
+                FinishedAt = DateTimeOffset.UtcNow.AddMinutes(-15),
+                Status = ScrapeStatus.Blocked,
+                ItemsFound = 0,
+                ItemsUpdated = 0,
+                DurationMs = 300,
+                ErrorMessage = "HTTP 403"
+            });
+
+            for (var i = 0; i < 60; i++)
+            {
+                var runAt = DateTimeOffset.UtcNow.AddMinutes(-10).AddSeconds(i);
+                db.ScrapeRuns.Add(new ScrapeRun
+                {
+                    Id = Guid.NewGuid(),
+                    ConnectorKey = "genesis",
+                    StartedAt = runAt,
+                    FinishedAt = runAt.AddSeconds(1),
+                    Status = ScrapeStatus.Succeeded,
+                    ItemsFound = 20,
+                    ItemsUpdated = 0,
+                    DurationMs = 1000
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        using var client = factory.CreateClient();
+        var resp = await client.GetAsync("/api/v1/health");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        var silverbird = json.GetProperty("connectors").EnumerateArray()
+            .First(c => c.GetProperty("connectorKey").GetString() == "silverbird");
+
+        Assert.Equal("Blocked", silverbird.GetProperty("latestStatus").GetString());
+        Assert.True(silverbird.GetProperty("isBlocked").GetBoolean());
+        Assert.True(silverbird.GetProperty("isStale").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, silverbird.GetProperty("lastSuccessAt").ValueKind);
+    }
+
     [Theory]
     [InlineData("https://localhost/push")]
     [InlineData("https://127.0.0.1/push")]

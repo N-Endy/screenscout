@@ -18,7 +18,7 @@ public sealed class HealthController(AppDbContext db, TimeProvider timeProvider)
         string? dbError = null;
         int activeCinemas = 0;
         DateTimeOffset? lastScrapeAt = null;
-        var connectorHealth = new List<object>();
+        var connectorHealth = new List<ConnectorHealthItem>();
 
         try
         {
@@ -28,31 +28,48 @@ public sealed class HealthController(AppDbContext db, TimeProvider timeProvider)
             {
                 activeCinemas = await db.Cinemas.CountAsync(c => c.IsActive, ct);
 
-                var recentRuns = await db.ScrapeRuns
+                var connectorKeys = await db.ScrapeRuns
                     .AsNoTracking()
-                    .OrderByDescending(r => r.StartedAt)
-                    .Take(50)
+                    .Select(r => r.ConnectorKey)
+                    .Distinct()
+                    .OrderBy(k => k)
                     .ToListAsync(ct);
 
-                lastScrapeAt = recentRuns.FirstOrDefault()?.StartedAt;
+                foreach (var key in connectorKeys)
+                {
+                    var latest = await db.ScrapeRuns
+                        .AsNoTracking()
+                        .Where(r => r.ConnectorKey == key)
+                        .OrderByDescending(r => r.StartedAt)
+                        .FirstOrDefaultAsync(ct);
 
-                connectorHealth = recentRuns
-                    .GroupBy(r => r.ConnectorKey)
-                    .Select(g =>
+                    if (latest is null)
                     {
-                        var latest = g.First();
-                        var lastSuccess = g.FirstOrDefault(r => r.Status == ScrapeStatus.Succeeded)?.FinishedAt;
-                        var isStale = lastSuccess is null || nowUtc - lastSuccess.Value > TimeSpan.FromHours(2);
-                        return (object)new
-                        {
-                            connectorKey = g.Key,
-                            latestStatus = latest.Status.ToString(),
-                            latestRunAt = latest.StartedAt,
-                            lastSuccessAt = lastSuccess,
-                            isStale
-                        };
-                    })
-                    .ToList();
+                        continue;
+                    }
+
+                    var lastSuccessRun = await db.ScrapeRuns
+                        .AsNoTracking()
+                        .Where(r => r.ConnectorKey == key && r.Status == ScrapeStatus.Succeeded)
+                        .OrderByDescending(r => r.FinishedAt ?? r.StartedAt)
+                        .FirstOrDefaultAsync(ct);
+
+                    var lastSuccess = lastSuccessRun?.FinishedAt ?? lastSuccessRun?.StartedAt;
+                    var isStale = lastSuccess is null || nowUtc - lastSuccess.Value > TimeSpan.FromHours(2);
+                    var isBlocked = latest.Status == ScrapeStatus.Blocked;
+
+                    connectorHealth.Add(new ConnectorHealthItem(
+                        key,
+                        latest.Status.ToString(),
+                        latest.StartedAt,
+                        lastSuccess,
+                        isStale,
+                        isBlocked));
+                }
+
+                lastScrapeAt = connectorHealth.Count > 0
+                    ? connectorHealth.Max(c => c.latestRunAt)
+                    : null;
             }
         }
         catch (Exception ex)
@@ -61,8 +78,7 @@ public sealed class HealthController(AppDbContext db, TimeProvider timeProvider)
             dbError = ex.Message;
         }
 
-        var hasStaleConnectors = connectorHealth.Count > 0 &&
-            connectorHealth.Cast<dynamic>().Any(c => (bool)c.isStale);
+        var hasStaleConnectors = connectorHealth.Any(c => c.isStale);
 
         var payload = new
         {
@@ -78,4 +94,12 @@ public sealed class HealthController(AppDbContext db, TimeProvider timeProvider)
 
         return dbHealthy ? Ok(payload) : StatusCode(StatusCodes.Status503ServiceUnavailable, payload);
     }
+
+    private sealed record ConnectorHealthItem(
+        string connectorKey,
+        string latestStatus,
+        DateTimeOffset latestRunAt,
+        DateTimeOffset? lastSuccessAt,
+        bool isStale,
+        bool isBlocked);
 }

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using DoomsDay.Api.Alerts;
 using DoomsDay.Api.Data;
 using DoomsDay.Api.Ingestion;
 using DoomsDay.Api.Ingestion.Connectors;
@@ -11,10 +13,12 @@ namespace DoomsDay.Api.Controllers;
 public sealed class AdminIngestionController(
     IngestionRunner runner,
     FilmhousePriceSyncJob filmhousePriceSyncJob,
+    IEmailSender emailSender,
     AppDbContext db,
     IHostEnvironment env,
     IConfiguration configuration) : ControllerBase
 {
+    public sealed record TestEmailRequest(string? ToEmail);
     [HttpPost("{connectorKey}")]
     public async Task<IActionResult> Trigger(
         string connectorKey,
@@ -72,6 +76,47 @@ public sealed class AdminIngestionController(
             .ToListAsync(ct);
 
         return Ok(new { runs });
+    }
+
+    [HttpPost("test-email")]
+    public async Task<IActionResult> TestEmail(
+        [FromBody] TestEmailRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized(new { error = "Admin authorization required." });
+        }
+
+        var targetEmail = request?.ToEmail?.Trim();
+        if (string.IsNullOrWhiteSpace(targetEmail))
+        {
+            targetEmail = configuration["Email:SmtpUsername"]?.Trim();
+        }
+
+        var emailValidator = new EmailAddressAttribute();
+        if (string.IsNullOrWhiteSpace(targetEmail) || !emailValidator.IsValid(targetEmail))
+        {
+            return BadRequest(new { error = "Provide a valid toEmail or configure Email:SmtpUsername." });
+        }
+
+        var frontendBase = (configuration["App:FrontendBaseUrl"] ?? "https://screenscout.up.railway.app").TrimEnd('/');
+        var payload = new AlertNotificationPayload(
+            "ScreenScout Container Email Verification",
+            "Live outbound email delivery check from ScreenScout API.",
+            "/",
+            $"{frontendBase}/",
+            $"{frontendBase}/");
+
+        var result = await emailSender.SendDetailedAsync(targetEmail, payload, ct);
+        return Ok(new
+        {
+            toEmail = targetEmail,
+            mode = result.Mode.ToString(),
+            result.Sent,
+            result.Error,
+            portConfigured = configuration["Email:SmtpPort"] ?? "auto (587 -> 465)"
+        });
     }
 
     private bool IsAuthorized()

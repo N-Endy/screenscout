@@ -319,5 +319,14 @@ public sealed class AlertsAndMatchingTests
             }).Build(),
             NullLogger<ResendOrLogEmailSender>.Instance);
         Assert.Equal(EmailDeliveryMode.Resend, resendSender.ResolveMode());
+
+        // Auto port resolution defaults to 587 -> 465 fallback unless explicitly pinned
+        Assert.Equal([587, 465], ResendOrLogEmailSender.ResolveSmtpPorts(
+            new ConfigurationBuilder().AddInMemoryCollection([]).Build()));
+        Assert.Equal([465], ResendOrLogEmailSender.ResolveSmtpPorts(
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Email:SmtpPort"] = "465"
+            }).Build()));
     }
 }
