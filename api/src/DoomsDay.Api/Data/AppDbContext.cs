@@ -13,6 +13,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Showtime> Showtimes => Set<Showtime>();
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
     public DbSet<ScrapeRun> ScrapeRuns => Set<ScrapeRun>();
+    public DbSet<CinemaPriceTier> CinemaPriceTiers => Set<CinemaPriceTier>();
     public DbSet<AlertSubscription> AlertSubscriptions => Set<AlertSubscription>();
     public DbSet<UserReport> UserReports => Set<UserReport>();
     public DbSet<OutboundClick> OutboundClicks => Set<OutboundClick>();
@@ -152,6 +153,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany(c => c.ScrapeRuns)
                 .HasForeignKey(x => x.CinemaId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<CinemaPriceTier>(e =>
+        {
+            e.ToTable("cinema_price_tiers");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.CinemaId, x.Format });
+            e.Property(x => x.Format).HasMaxLength(32);
+            e.Property(x => x.SeatTier).HasMaxLength(64);
+            e.Property(x => x.Label).HasMaxLength(128);
+            e.Property(x => x.ConditionNote).HasMaxLength(128);
+            e.Property(x => x.SourceUrl).HasMaxLength(1000);
+            e.Property(x => x.PriceKind).HasConversion<string>().HasMaxLength(32);
+
+            e.HasOne(x => x.Cinema)
+                .WithMany(c => c.PriceTiers)
+                .HasForeignKey(x => x.CinemaId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AlertSubscription>(e =>

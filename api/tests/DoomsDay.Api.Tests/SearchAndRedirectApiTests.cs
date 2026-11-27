@@ -190,6 +190,26 @@ public sealed class SearchAndRedirectApiTests
         var cinemaDetail = await cinemaDetailResp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("silverbird-galleria-vi", cinemaDetail.GetProperty("cinema").GetProperty("slug").GetString());
         Assert.Single(cinemaDetail.GetProperty("showtimes").EnumerateArray());
+        Assert.Single(cinemaDetail.GetProperty("tierBreakdown").EnumerateArray());
+
+        // Format filtering on /movies, /movies/{slug}, /cinemas, and /cities/lagos/meta
+        var metaResp = await client.GetFromJsonAsync<JsonElement>("/api/v1/cities/lagos/meta");
+        var metaFormats = metaResp.GetProperty("formats").EnumerateArray().Select(x => x.GetString()).ToList();
+        Assert.Contains("2D", metaFormats);
+        Assert.Contains("IMAX", metaFormats);
+
+        var moviesByImax = await client.GetFromJsonAsync<JsonElement>("/api/v1/movies?city=lagos&format=IMAX");
+        Assert.Equal(1, moviesByImax.GetProperty("totalCount").GetInt32());
+
+        var movieDetailJson = await client.GetFromJsonAsync<JsonElement>("/api/v1/movies/avengers-doomsday?city=lagos");
+        var movieTiers = movieDetailJson.GetProperty("tierBreakdown").EnumerateArray().ToList();
+        Assert.Equal(3, movieTiers.Count);
+        Assert.Contains(movieTiers, t => t.GetProperty("format").GetString() == "IMAX" && t.GetProperty("seatTier").GetString() == "VIP");
+        Assert.Contains(movieTiers, t => t.GetProperty("format").GetString() == "2D" && t.GetProperty("seatTier").GetString() == "Regular");
+
+        var imaxCinemas = await client.GetFromJsonAsync<JsonElement>("/api/v1/cinemas?city=lagos&format=IMAX");
+        Assert.Contains(imaxCinemas.GetProperty("items").EnumerateArray(),
+            c => c.GetProperty("slug").GetString() == "filmhouse-imax-lekki");
     }
 
     [Fact]

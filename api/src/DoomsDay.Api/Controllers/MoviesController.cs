@@ -23,6 +23,7 @@ public sealed class MoviesController(
         [FromQuery] string? q = null,
         [FromQuery] string? area = null,
         [FromQuery] string? date = null,
+        [FromQuery] string? format = null,
         [FromQuery] bool? featured = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -34,6 +35,7 @@ public sealed class MoviesController(
         var boundedPageSize = Math.Clamp(pageSize, 1, 50);
         var searchQ = q?.Trim().ToLowerInvariant();
         var areaSlug = area?.Trim().ToLowerInvariant();
+        var formatFilter = format?.Trim();
 
         DateOnly? filterDate = null;
         if (!string.IsNullOrWhiteSpace(date))
@@ -45,7 +47,7 @@ public sealed class MoviesController(
             filterDate = parsedDate;
         }
 
-        var cacheKey = $"v{cacheVersion.Current}:movies:{citySlug}:{searchQ}:{areaSlug}:{filterDate}:{featured}:{boundedPage}:{boundedPageSize}";
+        var cacheKey = $"v{cacheVersion.Current}:movies:{citySlug}:{searchQ}:{areaSlug}:{filterDate}:{formatFilter?.ToLowerInvariant()}:{featured}:{boundedPage}:{boundedPageSize}";
         if (cache.TryGetValue(cacheKey, out object? cached) && cached is not null)
         {
             return Ok(cached);
@@ -84,16 +86,25 @@ public sealed class MoviesController(
                 .ToList();
         }
 
+        if (!string.IsNullOrWhiteSpace(formatFilter))
+        {
+            showtimes = showtimes
+                .Where(s => ExperienceHelper.MatchesFormat(s.Format, s.SeatTier, formatFilter))
+                .ToList();
+        }
+
         var showtimesByMovie = showtimes
             .GroupBy(s => s.MovieId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        // Include movies with matching showtimes, or featured/upcoming/search matches when no date/area filter restricts them
+        // Include movies with matching showtimes, or featured/upcoming/search matches when no date/area/format filter restricts them
         var allMovies = await db.Movies
             .AsNoTracking()
             .ToListAsync(ct);
 
-        var allowZeroShowtimeMovies = filterDate is null && string.IsNullOrWhiteSpace(areaSlug);
+        var allowZeroShowtimeMovies = filterDate is null &&
+            string.IsNullOrWhiteSpace(areaSlug) &&
+            string.IsNullOrWhiteSpace(formatFilter);
 
         var projected = new List<MovieListItemDto>();
         foreach (var movie in allMovies)
@@ -286,13 +297,26 @@ public sealed class MoviesController(
             filtered = filtered.Where(s => s.Cinema.Area.Slug == areaSlug);
         }
 
+        var preFormatList = filtered.ToList();
+
+        var tierBreakdown = ExperienceHelper.BuildTierBreakdown(
+            preFormatList
+                .Select(s =>
+                {
+                    var freshness = FreshnessHelper.Evaluate(s.LastVerifiedAt, nowUtc, s.SourceKey, s.SourceUrl);
+                    var effectiveAvailability = FreshnessHelper.EffectiveAvailability(s.AvailabilityStatus, freshness.StalenessLevel);
+                    return (s.Format, s.SeatTier, effectiveAvailability.ToString(), s.PriceKobo);
+                })
+                .Where(x => !hideSoldOut || x.Item3 != nameof(AvailabilityStatus.SoldOut)));
+
+        var afterFormat = preFormatList.AsEnumerable();
         if (!string.IsNullOrWhiteSpace(format))
         {
             var fmt = format.Trim();
-            filtered = filtered.Where(s => s.Format.Equals(fmt, StringComparison.OrdinalIgnoreCase));
+            afterFormat = afterFormat.Where(s => ExperienceHelper.MatchesFormat(s.Format, s.SeatTier, fmt));
         }
 
-        var mapped = filtered.Select(s =>
+        var mapped = afterFormat.Select(s =>
         {
             var freshness = FreshnessHelper.Evaluate(s.LastVerifiedAt, nowUtc, s.SourceKey, s.SourceUrl);
             var effectiveAvailability = FreshnessHelper.EffectiveAvailability(s.AvailabilityStatus, freshness.StalenessLevel);
@@ -306,7 +330,7 @@ public sealed class MoviesController(
                 localTime = localDt.ToString("HH:mm"),
                 localDate = localDt.ToString("yyyy-MM-dd"),
                 s.Format,
-                s.SeatTier,
+                seatTier = ExperienceHelper.NormalizeSeatTier(s.Format, s.SeatTier),
                 s.PriceKobo,
                 priceKind = s.PriceKind.ToString(),
                 availabilityStatus = effectiveAvailability.ToString(),
@@ -358,6 +382,17 @@ public sealed class MoviesController(
                 .ToList()
         };
 
+        var summaryCinemaIds = sorted.Select(x => x.cinema.Id).Distinct().ToList();
+        var cinemaPriceTiers = summaryCinemaIds.Count == 0
+            ? new Dictionary<Guid, List<CinemaPriceTierDto>>()
+            : (await db.CinemaPriceTiers
+                    .AsNoTracking()
+                    .Where(t => summaryCinemaIds.Contains(t.CinemaId))
+                    .OrderBy(t => t.PriceKobo)
+                    .ToListAsync(ct))
+                .GroupBy(t => t.CinemaId)
+                .ToDictionary(g => g.Key, g => g.Select(ExperienceHelper.ToDto).ToList());
+
         var cinemasSummary = sorted
             .GroupBy(x => x.cinema.Id)
             .Select(g =>
@@ -379,7 +414,8 @@ public sealed class MoviesController(
                     first.distanceKm,
                     lowestPriceKobo = cheapest,
                     showtimeCount = g.Count(),
-                    hasAvailable = g.Any(x => x.availabilityStatus == nameof(AvailabilityStatus.Available) || x.availabilityStatus == nameof(AvailabilityStatus.Limited))
+                    hasAvailable = g.Any(x => x.availabilityStatus == nameof(AvailabilityStatus.Available) || x.availabilityStatus == nameof(AvailabilityStatus.Limited)),
+                    priceTiers = cinemaPriceTiers.GetValueOrDefault(first.cinema.Id, [])
                 };
             })
             .ToList();
@@ -405,6 +441,7 @@ public sealed class MoviesController(
                 movie.IsFeatured
             },
             availableDates,
+            tierBreakdown,
             showtimes = sorted,
             cinemasSummary
         });

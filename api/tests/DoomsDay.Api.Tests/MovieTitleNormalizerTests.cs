@@ -7,8 +7,8 @@ public sealed class MovieTitleNormalizerTests
 {
     [Theory]
     [InlineData("FIVE FIGURINES", "Five Figurines", "five figurines", "five-figurines", null, null)]
-    [InlineData("GHOST SOLDIER (VIP)", "Ghost Soldier", "ghost soldier", "ghost-soldier", "VIP", "VIP")]
-    [InlineData("GHOST SOLDIERVIP", "Ghost Soldier", "ghost soldier", "ghost-soldier", "VIP", "VIP")]
+    [InlineData("GHOST SOLDIER (VIP)", "Ghost Soldier", "ghost soldier", "ghost-soldier", "VIP", null)]
+    [InlineData("GHOST SOLDIERVIP", "Ghost Soldier", "ghost soldier", "ghost-soldier", "VIP", null)]
     [InlineData("The Secret Lives of Baba Segi's Wives (Release Dec 4th)", "The Secret Lives of Baba Segi's Wives", "the secret lives of baba segi s wives", "the-secret-lives-of-baba-segi-s-wives", null, null)]
     [InlineData("Avengers: Doomsday (IMAX)", "Avengers: Doomsday", "avengers doomsday", "avengers-doomsday", "IMAX", null)]
     public void Parse_NormalizesTitleAndExtractsFormat(

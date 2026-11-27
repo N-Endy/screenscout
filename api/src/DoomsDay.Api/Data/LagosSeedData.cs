@@ -1,4 +1,5 @@
 using DoomsDay.Api.Domain;
+using DoomsDay.Api.Ingestion.Connectors;
 using Microsoft.EntityFrameworkCore;
 
 namespace DoomsDay.Api.Data;
@@ -101,7 +102,15 @@ public static class LagosSeedData
                 }
                 if (existing.PromoNotes is null && def.PromoNotes is not null)
                 {
-                    existing.PromoNotes = def.PromoNotes;
+                    existing.PromoNotes = FilmhousePriceParser.NormalizePromoSummary(def.PromoNotes);
+                }
+                else if (existing.PromoNotes is not null)
+                {
+                    var normalizedPromo = FilmhousePriceParser.NormalizePromoSummary(existing.PromoNotes);
+                    if (!string.Equals(normalizedPromo, existing.PromoNotes, StringComparison.Ordinal))
+                    {
+                        existing.PromoNotes = normalizedPromo;
+                    }
                 }
                 if (!string.Equals(existing.BookingBaseUrl, def.BookingUrl, StringComparison.OrdinalIgnoreCase))
                 {
@@ -130,6 +139,48 @@ public static class LagosSeedData
         }
 
         await db.SaveChangesAsync(ct);
+
+        // Backfill structured price tiers from published PromoNotes when a cinema has none yet
+        var seedTime = DateTimeOffset.UtcNow;
+        var lagosCinemas = await db.Cinemas
+            .Include(c => c.PriceTiers)
+            .Where(c => c.CityId == lagos.Id && c.PromoNotes != null)
+            .ToListAsync(ct);
+
+        var addedTiers = false;
+        foreach (var cinema in lagosCinemas)
+        {
+            if (cinema.PriceTiers.Count > 0)
+            {
+                continue;
+            }
+
+            var parsed = FilmhousePriceParser.ParseTierSummary(cinema.PromoNotes);
+            foreach (var tier in parsed)
+            {
+                db.CinemaPriceTiers.Add(new CinemaPriceTier
+                {
+                    Id = Guid.NewGuid(),
+                    CinemaId = cinema.Id,
+                    Format = tier.Format,
+                    SeatTier = tier.SeatTier,
+                    Label = tier.Label,
+                    PriceKobo = tier.PriceKobo,
+                    PriceKind = tier.PriceKind,
+                    ConditionNote = tier.ConditionNote,
+                    SourceUrl = cinema.ConnectorKey == "filmhouse"
+                        ? FilmhousePriceParser.TicketPricesUrl
+                        : cinema.BookingBaseUrl,
+                    LastVerifiedAt = seedTime
+                });
+                addedTiers = true;
+            }
+        }
+
+        if (addedTiers)
+        {
+            await db.SaveChangesAsync(ct);
+        }
 
         // Seed featured upcoming blockbuster so users can set opening-night alerts before showtimes drop
         const string doomsdaySlug = "avengers-doomsday";

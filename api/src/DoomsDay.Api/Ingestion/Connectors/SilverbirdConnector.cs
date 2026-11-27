@@ -173,14 +173,15 @@ public static partial class SilverbirdHtmlParser
         string format = string.Empty;
         if (!string.IsNullOrWhiteSpace(tierHint))
         {
-            if (tierHint.Contains("VIP", StringComparison.OrdinalIgnoreCase))
+            var upperTier = tierHint.Trim().ToUpperInvariant();
+            if (upperTier.Contains("VIP"))
             {
-                seatTier = tierHint.ToUpperInvariant();
                 format = "VIP";
+                seatTier = upperTier == "VIP" ? null : upperTier;
             }
             else
             {
-                format = tierHint.ToUpperInvariant();
+                format = upperTier;
             }
         }
 

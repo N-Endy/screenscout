@@ -21,6 +21,7 @@ public sealed class CinemasController(
     public async Task<IActionResult> List(
         [FromQuery] string city = "lagos",
         [FromQuery] string? area = null,
+        [FromQuery] string? format = null,
         [FromQuery] double? lat = null,
         [FromQuery] double? lng = null,
         CancellationToken ct = default)
@@ -42,6 +43,7 @@ public sealed class CinemasController(
             cinemas = await db.Cinemas
                 .AsNoTracking()
                 .Include(c => c.Area)
+                .Include(c => c.PriceTiers)
                 .Where(c => c.CityId == cityEntity.Id && c.IsActive)
                 .OrderBy(c => c.Name)
                 .ToListAsync(ct);
@@ -52,19 +54,24 @@ public sealed class CinemasController(
         var nowUtc = timeProvider.GetUtcNow();
         var cutoffUtc = nowUtc.AddMinutes(-15);
 
-        var activeShowtimeStats = await db.Showtimes
+        var activeShowtimeRows = await db.Showtimes
             .AsNoTracking()
             .Where(s => s.IsActive && s.Cinema.CityId == cityEntity.Id && s.StartsAtUtc >= cutoffUtc)
+            .Select(s => new { s.CinemaId, s.Format, s.SeatTier, s.AvailabilityStatus, s.PriceKobo })
+            .ToListAsync(ct);
+
+        var activeShowtimeStats = activeShowtimeRows
             .GroupBy(s => s.CinemaId)
-            .Select(g => new
-            {
-                CinemaId = g.Key,
-                Count = g.Count(),
-                LowestPriceKobo = g
-                    .Where(s => s.AvailabilityStatus != AvailabilityStatus.SoldOut && s.PriceKobo != null)
-                    .Min(s => s.PriceKobo)
-            })
-            .ToDictionaryAsync(x => x.CinemaId, ct);
+            .ToDictionary(
+                g => g.Key,
+                g => new
+                {
+                    Count = g.Count(),
+                    LowestPriceKobo = g
+                        .Where(s => s.AvailabilityStatus != AvailabilityStatus.SoldOut && s.PriceKobo != null)
+                        .Min(s => s.PriceKobo),
+                    Showtimes = g.ToList()
+                });
 
         var filtered = cinemas.AsEnumerable();
         if (!string.IsNullOrWhiteSpace(area))
@@ -73,11 +80,29 @@ public sealed class CinemasController(
             filtered = filtered.Where(c => c.Area.Slug == areaSlug);
         }
 
+        var formatFilter = format?.Trim();
+        if (!string.IsNullOrWhiteSpace(formatFilter))
+        {
+            filtered = filtered.Where(c =>
+                c.PriceTiers.Any(t => ExperienceHelper.MatchesFormat(t.Format, t.SeatTier, formatFilter)) ||
+                (activeShowtimeStats.TryGetValue(c.Id, out var st) &&
+                 st.Showtimes.Any(s => ExperienceHelper.MatchesFormat(s.Format, s.SeatTier, formatFilter))));
+        }
+
         var items = filtered
             .Select(c =>
             {
                 activeShowtimeStats.TryGetValue(c.Id, out var stat);
                 var distKm = GeoDistance.CalculateKm(lat, lng, c.Latitude, c.Longitude);
+                var formats = ExperienceHelper.OrderFormats(
+                    c.PriceTiers.Select(t => t.Format)
+                        .Concat(stat?.Showtimes.Select(s => s.Format) ?? []));
+                var priceTiers = c.PriceTiers
+                    .OrderBy(t => t.PriceKobo)
+                    .Select(ExperienceHelper.ToDto)
+                    .ToList();
+                var lowestTierKobo = stat?.LowestPriceKobo ?? (priceTiers.Count > 0 ? priceTiers.Min(t => t.PriceKobo) : (int?)null);
+
                 return new
                 {
                     c.Id,
@@ -93,7 +118,9 @@ public sealed class CinemasController(
                     c.LastScrapedAt,
                     lastScrapeStatus = c.LastScrapeStatus?.ToString(),
                     activeShowtimeCount = stat?.Count ?? 0,
-                    lowestPriceKobo = stat?.LowestPriceKobo,
+                    lowestPriceKobo = lowestTierKobo,
+                    formats,
+                    priceTiers,
                     area = new
                     {
                         c.Area.Slug,
@@ -135,6 +162,7 @@ public sealed class CinemasController(
             .AsNoTracking()
             .Include(c => c.City)
             .Include(c => c.Area)
+            .Include(c => c.PriceTiers)
             .FirstOrDefaultAsync(c => c.Slug == cinemaSlug && c.IsActive, ct);
 
         if (cinema is null)
@@ -180,7 +208,7 @@ public sealed class CinemasController(
                 localTime = localDt.ToString("HH:mm"),
                 localDate = localDt.ToString("yyyy-MM-dd"),
                 s.Format,
-                s.SeatTier,
+                seatTier = ExperienceHelper.NormalizeSeatTier(s.Format, s.SeatTier),
                 s.PriceKobo,
                 priceKind = s.PriceKind.ToString(),
                 availabilityStatus = effectiveAvailability.ToString(),
@@ -197,6 +225,14 @@ public sealed class CinemasController(
                 }
             };
         }).ToList();
+
+        var tierBreakdown = ExperienceHelper.BuildTierBreakdown(
+            mapped.Select(x => (x.Format, x.seatTier, x.availabilityStatus, x.PriceKobo)));
+
+        var priceTiers = cinema.PriceTiers
+            .OrderBy(t => t.PriceKobo)
+            .Select(ExperienceHelper.ToDto)
+            .ToList();
 
         return Ok(new
         {
@@ -227,6 +263,8 @@ public sealed class CinemasController(
                 }
             },
             availableDates,
+            priceTiers,
+            tierBreakdown,
             showtimes = mapped
         });
     }

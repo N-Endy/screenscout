@@ -114,7 +114,7 @@ public sealed class ShowtimesController(
         if (!string.IsNullOrWhiteSpace(format))
         {
             var fmt = format.Trim();
-            filtered = filtered.Where(s => s.Format.Equals(fmt, StringComparison.OrdinalIgnoreCase));
+            filtered = filtered.Where(s => ExperienceHelper.MatchesFormat(s.Format, s.SeatTier, fmt));
         }
 
         if (maxPriceNgn is int maxNgn)
@@ -137,7 +137,7 @@ public sealed class ShowtimesController(
                 localTime = localDt.ToString("HH:mm"),
                 localDate = localDt.ToString("yyyy-MM-dd"),
                 s.Format,
-                s.SeatTier,
+                seatTier = ExperienceHelper.NormalizeSeatTier(s.Format, s.SeatTier),
                 s.PriceKobo,
                 priceKind = s.PriceKind.ToString(),
                 availabilityStatus = effectiveAvailability.ToString(),

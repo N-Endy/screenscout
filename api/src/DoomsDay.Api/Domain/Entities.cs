@@ -50,6 +50,23 @@ public sealed class Cinema
     public Area Area { get; set; } = null!;
     public ICollection<Showtime> Showtimes { get; set; } = [];
     public ICollection<ScrapeRun> ScrapeRuns { get; set; } = [];
+    public ICollection<CinemaPriceTier> PriceTiers { get; set; } = [];
+}
+
+public sealed class CinemaPriceTier
+{
+    public Guid Id { get; set; }
+    public Guid CinemaId { get; set; }
+    public required string Format { get; set; }
+    public string? SeatTier { get; set; }
+    public required string Label { get; set; }
+    public int PriceKobo { get; set; }
+    public PriceKind PriceKind { get; set; } = PriceKind.BaseTicket;
+    public string? ConditionNote { get; set; }
+    public required string SourceUrl { get; set; }
+    public DateTimeOffset LastVerifiedAt { get; set; }
+
+    public Cinema Cinema { get; set; } = null!;
 }
 
 public sealed class Movie

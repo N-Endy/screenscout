@@ -1,4 +1,5 @@
 using DoomsDay.Api.Data;
+using DoomsDay.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -7,14 +8,18 @@ namespace DoomsDay.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/cities")]
-public sealed class CitiesController(AppDbContext db, IMemoryCache cache) : ControllerBase
+public sealed class CitiesController(
+    AppDbContext db,
+    IMemoryCache cache,
+    CacheVersionTracker cacheVersion,
+    TimeProvider timeProvider) : ControllerBase
 {
     [HttpGet("{citySlug}/meta")]
     public async Task<IActionResult> GetMeta(string citySlug, CancellationToken ct)
     {
         var normalizedSlug = citySlug.Trim().ToLowerInvariant();
         Response.Headers.CacheControl = "public, max-age=300, stale-while-revalidate=600";
-        var cacheKey = $"city_meta:{normalizedSlug}";
+        var cacheKey = $"v{cacheVersion.Current}:city_meta:{normalizedSlug}";
 
         if (cache.TryGetValue(cacheKey, out object? cached) && cached is not null)
         {
@@ -26,6 +31,7 @@ public sealed class CitiesController(AppDbContext db, IMemoryCache cache) : Cont
             .Where(c => c.Slug == normalizedSlug && c.IsActive)
             .Select(c => new
             {
+                c.Id,
                 c.Slug,
                 c.Name,
                 c.CountryCode,
@@ -51,7 +57,34 @@ public sealed class CitiesController(AppDbContext db, IMemoryCache cache) : Cont
             return NotFound(new { error = $"City '{citySlug}' not found." });
         }
 
-        cache.Set(cacheKey, city, TimeSpan.FromMinutes(15));
-        return Ok(city);
+        var cutoffUtc = timeProvider.GetUtcNow().AddMinutes(-15);
+        var showtimeFormats = await db.Showtimes
+            .AsNoTracking()
+            .Where(s => s.IsActive && s.Cinema.IsActive && s.Cinema.CityId == city.Id && s.StartsAtUtc >= cutoffUtc)
+            .Select(s => s.Format)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var tierFormats = await db.CinemaPriceTiers
+            .AsNoTracking()
+            .Where(t => t.Cinema.IsActive && t.Cinema.CityId == city.Id)
+            .Select(t => t.Format)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var result = new
+        {
+            city.Slug,
+            city.Name,
+            city.CountryCode,
+            city.CurrencyCode,
+            city.TimezoneId,
+            city.areas,
+            city.totalCinemas,
+            formats = ExperienceHelper.OrderFormats(showtimeFormats.Concat(tierFormats))
+        };
+
+        cache.Set(cacheKey, result, TimeSpan.FromMinutes(15));
+        return Ok(result);
     }
 }

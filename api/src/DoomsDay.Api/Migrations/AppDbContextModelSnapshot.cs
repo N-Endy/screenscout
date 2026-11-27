@@ -205,6 +205,56 @@ namespace DoomsDay.Api.Migrations
                     b.ToTable("cinemas", (string)null);
                 });
 
+            modelBuilder.Entity("DoomsDay.Api.Domain.CinemaPriceTier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CinemaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConditionNote")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("LastVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PriceKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("PriceKobo")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SeatTier")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SourceUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CinemaId", "Format");
+
+                    b.ToTable("cinema_price_tiers", (string)null);
+                });
+
             modelBuilder.Entity("DoomsDay.Api.Domain.City", b =>
                 {
                     b.Property<Guid>("Id")
@@ -606,6 +656,17 @@ namespace DoomsDay.Api.Migrations
                     b.Navigation("City");
                 });
 
+            modelBuilder.Entity("DoomsDay.Api.Domain.CinemaPriceTier", b =>
+                {
+                    b.HasOne("DoomsDay.Api.Domain.Cinema", "Cinema")
+                        .WithMany("PriceTiers")
+                        .HasForeignKey("CinemaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cinema");
+                });
+
             modelBuilder.Entity("DoomsDay.Api.Domain.MovieAlias", b =>
                 {
                     b.HasOne("DoomsDay.Api.Domain.Movie", "Movie")
@@ -686,6 +747,8 @@ namespace DoomsDay.Api.Migrations
 
             modelBuilder.Entity("DoomsDay.Api.Domain.Cinema", b =>
                 {
+                    b.Navigation("PriceTiers");
+
                     b.Navigation("ScrapeRuns");
 
                     b.Navigation("Showtimes");

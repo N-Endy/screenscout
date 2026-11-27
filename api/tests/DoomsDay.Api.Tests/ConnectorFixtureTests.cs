@@ -108,5 +108,15 @@ public sealed class ConnectorFixtureTests
         Assert.True(summaries.ContainsKey("circle mall"));
         Assert.Contains("₦10,000", summaries["lekki"]);
         Assert.Contains("₦4,500", summaries["circle mall"]);
+
+        var tiers = FilmhousePriceParser.ParseBranchTiers(html);
+        Assert.Contains(tiers["lekki"], t => t.Format == "IMAX" && t.PriceKobo == 1000000);
+        Assert.Contains(tiers["landmark"], t => t.Format == "MX4D" && t.PriceKobo == 1000000);
+        Assert.Contains(tiers["circle mall"], t => t.SeatTier == "Student / Corper" && t.ConditionNote == "Wednesdays" && t.PriceKobo == 450000);
+
+        // Verify Filmhouse Surulere dot separator typo ("₦7.500") parses cleanly to 750,000 kobo
+        var surulereParsed = FilmhousePriceParser.ParseTierSummary("Standard - ₦7,000 · Blockbuster - ₦7.500 · D-Box - ₦8,000");
+        Assert.Contains(surulereParsed, t => t.SeatTier == "Blockbuster" && t.PriceKobo == 750000);
+        Assert.Contains(surulereParsed, t => t.Format == "D-Box" && t.PriceKobo == 800000);
     }
 }

@@ -178,3 +178,128 @@ public sealed class CacheVersionTracker
     public long Current => Interlocked.Read(ref _version);
     public void Bump() => Interlocked.Increment(ref _version);
 }
+
+public sealed record ShowtimeTierSummaryDto(
+    string Format,
+    string? SeatTier,
+    int ShowtimeCount,
+    int AvailableCount,
+    int? LowestPriceKobo,
+    int? HighestPriceKobo);
+
+public sealed record CinemaPriceTierDto(
+    string Format,
+    string? SeatTier,
+    string Label,
+    int PriceKobo,
+    string PriceKind,
+    string? ConditionNote,
+    string SourceUrl,
+    DateTimeOffset LastVerifiedAt);
+
+public static class ExperienceHelper
+{
+    private static readonly string[] CanonicalOrder = ["2D", "3D", "IMAX", "IMAX 3D", "MX4D", "D-Box", "4DX", "VIP"];
+
+    public static bool MatchesFormat(string? format, string? seatTier, string? filter)
+    {
+        if (string.IsNullOrWhiteSpace(filter))
+        {
+            return true;
+        }
+
+        var target = filter.Trim();
+        var fmt = (format ?? string.Empty).Trim();
+        var tier = (seatTier ?? string.Empty).Trim();
+
+        if (fmt.Equals(target, StringComparison.OrdinalIgnoreCase) ||
+            tier.Equals(target, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (target.Equals("IMAX", StringComparison.OrdinalIgnoreCase) &&
+            fmt.Contains("IMAX", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (target.Equals("VIP", StringComparison.OrdinalIgnoreCase) &&
+            (fmt.Contains("VIP", StringComparison.OrdinalIgnoreCase) ||
+             tier.Contains("VIP", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public static string[] OrderFormats(IEnumerable<string> formats) =>
+        formats
+            .Where(f => !string.IsNullOrWhiteSpace(f))
+            .Select(f => f.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(f =>
+            {
+                var idx = Array.FindIndex(CanonicalOrder, c => c.Equals(f, StringComparison.OrdinalIgnoreCase));
+                return idx >= 0 ? idx : CanonicalOrder.Length;
+            })
+            .ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    public static IReadOnlyList<ShowtimeTierSummaryDto> BuildTierBreakdown(
+        IEnumerable<(string Format, string? SeatTier, string AvailabilityStatus, int? PriceKobo)> items)
+    {
+        return items
+            .GroupBy(x => (
+                Format: string.IsNullOrWhiteSpace(x.Format) ? "2D" : x.Format.Trim(),
+                SeatTier: NormalizeSeatTier(x.Format, x.SeatTier)))
+            .Select(g =>
+            {
+                var available = g.Where(x => x.AvailabilityStatus != nameof(AvailabilityStatus.SoldOut)).ToList();
+                var priced = available.Where(x => x.PriceKobo is not null).Select(x => x.PriceKobo!.Value).ToList();
+
+                return new ShowtimeTierSummaryDto(
+                    g.Key.Format,
+                    g.Key.SeatTier,
+                    g.Count(),
+                    available.Count,
+                    priced.Count > 0 ? priced.Min() : null,
+                    priced.Count > 0 ? priced.Max() : null);
+            })
+            .OrderBy(x => x.LowestPriceKobo is null ? 1 : 0)
+            .ThenBy(x => x.LowestPriceKobo ?? int.MaxValue)
+            .ThenBy(x =>
+            {
+                var idx = Array.FindIndex(CanonicalOrder, c => c.Equals(x.Format, StringComparison.OrdinalIgnoreCase));
+                return idx >= 0 ? idx : CanonicalOrder.Length;
+            })
+            .ThenBy(x => x.SeatTier ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public static string? NormalizeSeatTier(string? format, string? seatTier)
+    {
+        if (string.IsNullOrWhiteSpace(seatTier))
+        {
+            return null;
+        }
+
+        var trimmed = seatTier.Trim();
+        return !string.IsNullOrWhiteSpace(format) &&
+               trimmed.Equals(format.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? null
+            : trimmed;
+    }
+
+    public static CinemaPriceTierDto ToDto(CinemaPriceTier tier) =>
+        new(
+            tier.Format,
+            NormalizeSeatTier(tier.Format, tier.SeatTier),
+            tier.Label,
+            tier.PriceKobo,
+            tier.PriceKind.ToString(),
+            tier.ConditionNote,
+            tier.SourceUrl,
+            tier.LastVerifiedAt);
+}

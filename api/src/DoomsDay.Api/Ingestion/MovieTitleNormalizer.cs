@@ -74,8 +74,8 @@ public static partial class MovieTitleNormalizer
         var upper = token.Trim().ToUpperInvariant();
         if (upper.Contains("VIP"))
         {
-            seatTier ??= "VIP";
             format ??= "VIP";
+            seatTier ??= upper == "VIP" ? null : upper;
         }
         else if (upper.Contains("IMAX"))
         {

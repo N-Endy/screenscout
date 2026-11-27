@@ -111,6 +111,8 @@ public sealed class IngestionRunner(
             cinema.LastScrapedAt = now;
             cinema.LastScrapeStatus = ScrapeStatus.Succeeded;
 
+            await SyncConnectorPriceTiersAsync(cinema, connector.ConnectorKey, scraped, now, ct);
+
             await db.SaveChangesAsync(ct);
             cacheVersion?.Bump();
 
@@ -429,6 +431,60 @@ public sealed class IngestionRunner(
         }
 
         return (updatedCount, deactivatedCount, changeEvents);
+    }
+
+    private async Task SyncConnectorPriceTiersAsync(
+        Cinema cinema,
+        string connectorKey,
+        IReadOnlyList<ScrapedShowtime> scraped,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var pricedGroups = scraped
+            .Where(s => s.PriceKobo is > 0)
+            .GroupBy(s => (
+                Format: string.IsNullOrWhiteSpace(s.Format) ? "2D" : s.Format.Trim(),
+                SeatTier: ExperienceHelper.NormalizeSeatTier(s.Format, s.SeatTier)))
+            .Select(g => new
+            {
+                g.Key.Format,
+                g.Key.SeatTier,
+                PriceKobo = g.Min(x => x.PriceKobo!.Value),
+                PriceKind = g.First().PriceKind,
+                SourceUrl = g.First().BookingUrl
+            })
+            .ToList();
+
+        if (pricedGroups.Count == 0)
+        {
+            return;
+        }
+
+        var existingTiers = await db.CinemaPriceTiers
+            .Where(t => t.CinemaId == cinema.Id)
+            .ToListAsync(ct);
+        db.CinemaPriceTiers.RemoveRange(existingTiers);
+
+        foreach (var pg in pricedGroups)
+        {
+            var label = string.IsNullOrWhiteSpace(pg.SeatTier)
+                ? $"{pg.Format} Ticket"
+                : $"{pg.SeatTier} ({pg.Format})";
+
+            db.CinemaPriceTiers.Add(new CinemaPriceTier
+            {
+                Id = Guid.NewGuid(),
+                CinemaId = cinema.Id,
+                Format = pg.Format,
+                SeatTier = pg.SeatTier,
+                Label = label,
+                PriceKobo = pg.PriceKobo,
+                PriceKind = pg.PriceKind,
+                ConditionNote = connectorKey == "blue_pictures" ? "Standard screening rate" : null,
+                SourceUrl = pg.SourceUrl,
+                LastVerifiedAt = now
+            });
+        }
     }
 
     private static string CompositeKey(Guid movieId, DateTimeOffset startsAtUtc, string format, string? seatTier) =>
