@@ -227,74 +227,45 @@ public static partial class FilmhousePriceParser
 
 public sealed class FilmhousePriceSyncJob(
     AppDbContext db,
-    PoliteHttpFetcher fetcher,
-    TimeProvider timeProvider,
     ILogger<FilmhousePriceSyncJob> logger,
     CacheVersionTracker? cacheVersion = null)
 {
-    private static readonly Dictionary<string, string> ExternalIdToHeadingBranch = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["lekki"] = "lekki",
-        ["landmark"] = "landmark",
-        ["circle"] = "circle mall",
-        ["surulere"] = "surulere",
-        ["ikota"] = "ikota",
-        ["palmslekki"] = "palms"
-    };
-
     public async Task<int> SyncAsync(CancellationToken ct = default)
     {
-        var html = await fetcher.GetStringAsync(FilmhousePriceParser.TicketPricesUrl, ct);
-        var summaries = FilmhousePriceParser.ParseBranchSummaries(html);
-        var tierMap = FilmhousePriceParser.ParseBranchTiers(html);
-        var now = timeProvider.GetUtcNow();
-
-        var cinemas = await db.Cinemas
+        // Filmhouse's static /ticket-prices page lags live CineSync checkout pricing (e.g. ₦12,000+ vs ₦10,000 listed),
+        // so purge any unverified static rate-sheet tiers/notes until live partner feed access is granted.
+        var filmhouseCinemas = await db.Cinemas
             .Include(c => c.PriceTiers)
-            .Where(c => c.IsActive && c.ConnectorKey == "filmhouse")
+            .Where(c => c.City.IsActive && c.ConnectorKey == "filmhouse")
             .ToListAsync(ct);
 
-        var updated = 0;
-        foreach (var cinema in cinemas)
+        var cleared = 0;
+        foreach (var cinema in filmhouseCinemas)
         {
-            if (cinema.ExternalCinemaId is null ||
-                !ExternalIdToHeadingBranch.TryGetValue(cinema.ExternalCinemaId, out var branchKey) ||
-                !summaries.TryGetValue(branchKey, out var summary))
+            var modified = false;
+            if (cinema.PromoNotes is not null)
             {
-                continue;
+                cinema.PromoNotes = null;
+                modified = true;
             }
-
-            cinema.PromoNotes = FilmhousePriceParser.NormalizePromoSummary(summary);
-            cinema.LastScrapedAt = now;
-            cinema.LastScrapeStatus = ScrapeStatus.Succeeded;
-
-            if (tierMap.TryGetValue(branchKey, out var parsedTiers))
+            if (cinema.PriceTiers.Count > 0)
             {
                 db.CinemaPriceTiers.RemoveRange(cinema.PriceTiers);
-                foreach (var tier in parsedTiers)
-                {
-                    db.CinemaPriceTiers.Add(new CinemaPriceTier
-                    {
-                        Id = Guid.NewGuid(),
-                        CinemaId = cinema.Id,
-                        Format = tier.Format,
-                        SeatTier = tier.SeatTier,
-                        Label = tier.Label,
-                        PriceKobo = tier.PriceKobo,
-                        PriceKind = tier.PriceKind,
-                        ConditionNote = tier.ConditionNote,
-                        SourceUrl = FilmhousePriceParser.TicketPricesUrl,
-                        LastVerifiedAt = now
-                    });
-                }
+                modified = true;
             }
-
-            updated++;
+            if (modified)
+            {
+                cleared++;
+            }
         }
 
-        await db.SaveChangesAsync(ct);
-        cacheVersion?.Bump();
-        logger.LogInformation("Synced Filmhouse branch price summaries & tiers for {Count} cinemas", updated);
-        return updated;
+        if (cleared > 0)
+        {
+            await db.SaveChangesAsync(ct);
+            cacheVersion?.Bump();
+        }
+
+        logger.LogInformation("Static Filmhouse /ticket-prices sync disabled; cleared {Count} stale cinema rate sheets.", cleared);
+        return 0;
     }
 }

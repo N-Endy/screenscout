@@ -94,14 +94,17 @@ public sealed class CinemasController(
             {
                 activeShowtimeStats.TryGetValue(c.Id, out var stat);
                 var distKm = GeoDistance.CalculateKm(lat, lng, c.Latitude, c.Longitude);
+                var hasLiveShows = (stat?.Count ?? 0) > 0;
                 var formats = ExperienceHelper.OrderFormats(
-                    c.PriceTiers.Select(t => t.Format)
+                    (hasLiveShows ? c.PriceTiers.Select(t => t.Format) : [])
                         .Concat(stat?.Showtimes.Select(s => s.Format) ?? []));
-                var priceTiers = c.PriceTiers
-                    .OrderBy(t => t.PriceKobo)
-                    .Select(ExperienceHelper.ToDto)
-                    .ToList();
-                var lowestTierKobo = stat?.LowestPriceKobo ?? (priceTiers.Count > 0 ? priceTiers.Min(t => t.PriceKobo) : (int?)null);
+                var priceTiers = hasLiveShows
+                    ? c.PriceTiers
+                        .OrderBy(t => t.PriceKobo)
+                        .Select(ExperienceHelper.ToDto)
+                        .ToList()
+                    : [];
+                var lowestTierKobo = stat?.LowestPriceKobo;
 
                 return new
                 {
@@ -229,10 +232,12 @@ public sealed class CinemasController(
         var tierBreakdown = ExperienceHelper.BuildTierBreakdown(
             mapped.Select(x => (x.Format, x.seatTier, x.availabilityStatus, x.PriceKobo)));
 
-        var priceTiers = cinema.PriceTiers
-            .OrderBy(t => t.PriceKobo)
-            .Select(ExperienceHelper.ToDto)
-            .ToList();
+        var priceTiers = mapped.Count > 0
+            ? cinema.PriceTiers
+                .OrderBy(t => t.PriceKobo)
+                .Select(ExperienceHelper.ToDto)
+                .ToList()
+            : [];
 
         return Ok(new
         {

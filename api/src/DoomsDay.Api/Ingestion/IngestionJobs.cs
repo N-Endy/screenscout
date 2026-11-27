@@ -48,11 +48,7 @@ public sealed class IngestionJobs(
             "30 3,8-23 * * *",
             watOptions);
 
-        recurringJobs.AddOrUpdate<IngestionJobs>(
-            "ingest-filmhouse-prices",
-            j => j.RunFilmhousePricesAsync(CancellationToken.None),
-            "45 4,10,16,22 * * *",
-            watOptions);
+        recurringJobs.RemoveIfExists("ingest-filmhouse-prices");
     }
 
     private static TimeZoneInfo ResolveLagosTimeZone()

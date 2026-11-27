@@ -71,10 +71,10 @@ public static class LagosSeedData
             string BookingUrl,
             string? PromoNotes)[]
         {
-            (Guid.Parse("33333333-3333-3333-3333-333333333301"), "filmhouse-imax-lekki", "Filmhouse IMAX Lekki", "Filmhouse", "lekki-ajah", "The Rock Drive, Lekki Phase 1, Lagos", 6.4375, 3.4573, "filmhouse", "lekki", "https://www.filmhouseng.com", "IMAX 2D ₦10,000 · Premium 2D ₦9,500 · Pop Wednesday ₦5,000"),
-            (Guid.Parse("33333333-3333-3333-3333-333333333302"), "filmhouse-landmark-vi", "Filmhouse Landmark", "Filmhouse", "vi-ikoyi", "Plot 2 & 3, Water Corporation Drive, Victoria Island, Lagos", 6.4227, 3.4452, "filmhouse", "landmark", "https://www.filmhouseng.com", "MX4D ₦10,000 · Premium 2D ₦9,500 · Pop Wednesday ₦5,000"),
-            (Guid.Parse("33333333-3333-3333-3333-333333333303"), "filmhouse-circle-mall", "Filmhouse Circle Mall", "Filmhouse", "lekki-ajah", "Circle Mall, Jakande, Lekki-Epe Expressway, Lagos", 6.4370, 3.5162, "filmhouse", "circle", "https://www.filmhouseng.com", "IMAX 2D ₦10,000 · Premium 2D ₦8,000 · Student/Corper Wed ₦4,500"),
-            (Guid.Parse("33333333-3333-3333-3333-333333333304"), "filmhouse-surulere", "Filmhouse Surulere", "Filmhouse", "yaba-surulere", "Adeniran Ogunsanya Mall, Surulere, Lagos", 6.4979, 3.3589, "filmhouse", "surulere", "https://www.filmhouseng.com", "Standard ₦7,000 · Blockbuster ₦7,500 · Student/Corper Wed ₦5,000"),
+            (Guid.Parse("33333333-3333-3333-3333-333333333301"), "filmhouse-imax-lekki", "Filmhouse IMAX Lekki", "Filmhouse", "lekki-ajah", "The Rock Drive, Lekki Phase 1, Lagos", 6.4375, 3.4573, "filmhouse", "lekki", "https://www.filmhouseng.com", null),
+            (Guid.Parse("33333333-3333-3333-3333-333333333302"), "filmhouse-landmark-vi", "Filmhouse Landmark", "Filmhouse", "vi-ikoyi", "Plot 2 & 3, Water Corporation Drive, Victoria Island, Lagos", 6.4227, 3.4452, "filmhouse", "landmark", "https://www.filmhouseng.com", null),
+            (Guid.Parse("33333333-3333-3333-3333-333333333303"), "filmhouse-circle-mall", "Filmhouse Circle Mall", "Filmhouse", "lekki-ajah", "Circle Mall, Jakande, Lekki-Epe Expressway, Lagos", 6.4370, 3.5162, "filmhouse", "circle", "https://www.filmhouseng.com", null),
+            (Guid.Parse("33333333-3333-3333-3333-333333333304"), "filmhouse-surulere", "Filmhouse Surulere", "Filmhouse", "yaba-surulere", "Adeniran Ogunsanya Mall, Surulere, Lagos", 6.4979, 3.3589, "filmhouse", "surulere", "https://www.filmhouseng.com", null),
             (Guid.Parse("33333333-3333-3333-3333-333333333305"), "silverbird-galleria-vi", "Silverbird Galleria", "Silverbird", "vi-ikoyi", "133 Ahmadu Bello Way, Victoria Island, Lagos", 6.4293, 3.4106, "silverbird", "galleria", "https://silverbirdcinemas.com/cinema/galleria/", null),
             (Guid.Parse("33333333-3333-3333-3333-333333333306"), "silverbird-ikeja", "Silverbird Ikeja City Mall", "Silverbird", "ikeja-maryland", "Ikeja City Mall, Obafemi Awolowo Way, Alausa, Ikeja, Lagos", 6.6143, 3.3581, "silverbird", "ikeja", "https://silverbirdcinemas.com/cinema/ikeja/", null),
             (Guid.Parse("33333333-3333-3333-3333-333333333307"), "genesis-maryland", "Genesis Cinemas Maryland", "Genesis", "ikeja-maryland", "Maryland Mall, 350 Ikorodu Road, Maryland, Lagos", 6.5750, 3.3672, "genesis", "maryland-mall-maryland", "https://genesiscinemas.com/maryland-mall-maryland/", null),
@@ -100,17 +100,13 @@ public static class LagosSeedData
                 {
                     existing.ExternalCinemaId = def.ExternalCinemaId;
                 }
-                if (existing.PromoNotes is null && def.PromoNotes is not null)
+                if (existing.ConnectorKey == "filmhouse" && existing.PromoNotes is not null)
+                {
+                    existing.PromoNotes = null;
+                }
+                else if (existing.PromoNotes is null && def.PromoNotes is not null)
                 {
                     existing.PromoNotes = FilmhousePriceParser.NormalizePromoSummary(def.PromoNotes);
-                }
-                else if (existing.PromoNotes is not null)
-                {
-                    var normalizedPromo = FilmhousePriceParser.NormalizePromoSummary(existing.PromoNotes);
-                    if (!string.Equals(normalizedPromo, existing.PromoNotes, StringComparison.Ordinal))
-                    {
-                        existing.PromoNotes = normalizedPromo;
-                    }
                 }
                 if (!string.Equals(existing.BookingBaseUrl, def.BookingUrl, StringComparison.OrdinalIgnoreCase))
                 {
@@ -140,45 +136,15 @@ public static class LagosSeedData
 
         await db.SaveChangesAsync(ct);
 
-        // Backfill structured price tiers from published PromoNotes when a cinema has none yet
-        var seedTime = DateTimeOffset.UtcNow;
-        var lagosCinemas = await db.Cinemas
-            .Include(c => c.PriceTiers)
-            .Where(c => c.CityId == lagos.Id && c.PromoNotes != null)
+        // Remove unverified static rate-sheet tiers (e.g. Filmhouse /ticket-prices) when no live feed backs them
+        var staleStaticTiers = await db.CinemaPriceTiers
+            .Where(t => t.Cinema.CityId == lagos.Id &&
+                        (t.Cinema.ConnectorKey == "filmhouse" || t.SourceUrl == FilmhousePriceParser.TicketPricesUrl))
             .ToListAsync(ct);
 
-        var addedTiers = false;
-        foreach (var cinema in lagosCinemas)
+        if (staleStaticTiers.Count > 0)
         {
-            if (cinema.PriceTiers.Count > 0)
-            {
-                continue;
-            }
-
-            var parsed = FilmhousePriceParser.ParseTierSummary(cinema.PromoNotes);
-            foreach (var tier in parsed)
-            {
-                db.CinemaPriceTiers.Add(new CinemaPriceTier
-                {
-                    Id = Guid.NewGuid(),
-                    CinemaId = cinema.Id,
-                    Format = tier.Format,
-                    SeatTier = tier.SeatTier,
-                    Label = tier.Label,
-                    PriceKobo = tier.PriceKobo,
-                    PriceKind = tier.PriceKind,
-                    ConditionNote = tier.ConditionNote,
-                    SourceUrl = cinema.ConnectorKey == "filmhouse"
-                        ? FilmhousePriceParser.TicketPricesUrl
-                        : cinema.BookingBaseUrl,
-                    LastVerifiedAt = seedTime
-                });
-                addedTiers = true;
-            }
-        }
-
-        if (addedTiers)
-        {
+            db.CinemaPriceTiers.RemoveRange(staleStaticTiers);
             await db.SaveChangesAsync(ct);
         }
 

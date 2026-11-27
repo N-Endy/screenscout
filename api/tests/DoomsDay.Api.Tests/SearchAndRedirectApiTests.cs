@@ -209,7 +209,7 @@ public sealed class SearchAndRedirectApiTests
 
         var imaxCinemas = await client.GetFromJsonAsync<JsonElement>("/api/v1/cinemas?city=lagos&format=IMAX");
         Assert.Contains(imaxCinemas.GetProperty("items").EnumerateArray(),
-            c => c.GetProperty("slug").GetString() == "filmhouse-imax-lekki");
+            c => c.GetProperty("slug").GetString() == "silverbird-galleria-vi");
     }
 
     [Fact]
