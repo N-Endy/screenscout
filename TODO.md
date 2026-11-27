@@ -32,3 +32,8 @@
 - [x] **Step 3:** Audit Filmhouse (`403`), EbonyLife (`401 Bearer`), Sky (`-> reachcinema.io 401`) public feeds and document findings in `DECISIONS.md`
 - [x] **Step 4:** Export PNG PWA icons (`192x192`, `512x512`, `apple-touch-icon.png`), wire into `manifest.ts` + `layout.tsx`, and add iOS Home Screen Web Push guidance
 - [x] **Step 5:** Connect GitHub `origin` remote (`https://github.com/N-Endy/screenscout.git`), push `main`, verify CI (`Backend (.NET 10)` & `Frontend (Next.js)` green), and link Railway `api` + `web` auto-deploy with `checkSuites` enabled
+
+## Pre-Dec 18 Readiness (No. 1)
+- [x] GitHub Actions scheduled uptime & ingestion monitor (`.github/workflows/healthcheck.yml` every 10m + optional `DISCORD_WEBHOOK_URL` failure alert)
+- [x] Partner outreach email templates & tracker (`docs/partner-outreach.md` for Syticks MERPI, Filmhouse, Reach Cinema, EbonyLife, Viva, Genesis)
+- [ ] Railway `Deployment.failed` / `Deployment.crashed` webhook (awaiting user Discord/Slack incoming webhook URL)

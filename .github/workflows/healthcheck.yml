@@ -1,0 +1,51 @@
+name: Uptime & Ingestion Monitor
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    name: Check Web & API Health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check Web availability
+        run: |
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 --retry 2 --retry-delay 3 "https://screenscout.up.railway.app/")
+          echo "Web status: HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::ScreenScout web returned HTTP $code"
+            exit 1
+          fi
+
+      - name: Check API health & connector freshness
+        run: |
+          resp=$(curl -sS --max-time 15 --retry 2 --retry-delay 3 "https://screenscout-api.up.railway.app/api/v1/health")
+          echo "$resp"
+          python3 - "$resp" <<'PY'
+          import json, sys
+          data = json.loads(sys.argv[1])
+          status = data.get("status")
+          db = data.get("database")
+          print(f"API status={status}, database={db}, activeCinemas={data.get('activeCinemas')}")
+          for c in data.get("connectors", []):
+              print(f" - {c.get('connectorKey')}: status={c.get('latestStatus')} stale={c.get('isStale')} blocked={c.get('isBlocked')} lastSuccess={c.get('lastSuccessAt')}")
+          if db != "connected" or status != "ok":
+              print(f"::error::ScreenScout health check failed: status={status}, database={db}")
+              sys.exit(1)
+          PY
+
+      - name: Notify Discord webhook on failure (optional)
+        if: failure() && secrets.DISCORD_WEBHOOK_URL != ''
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          curl -sS -X POST -H "Content-Type: application/json" \
+            -d "{\"content\":\"🚨 **ScreenScout Health Check Failed** — Inspect run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }} | Health: https://screenscout-api.up.railway.app/api/v1/health\"}" \
+            "$DISCORD_WEBHOOK_URL"
