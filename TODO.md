@@ -37,3 +37,9 @@
 - [x] GitHub Actions scheduled uptime & ingestion monitor (`.github/workflows/healthcheck.yml` every 10m + optional `DISCORD_WEBHOOK_URL` failure alert)
 - [x] Partner outreach email templates & tracker (`docs/partner-outreach.md` for Syticks MERPI, Filmhouse, Reach Cinema, EbonyLife, Viva, Genesis)
 - [x] Railway `Deployment.failed` / `Deployment.crashed` / `Deployment.oom_killed` webhook (configured on `screenscout` project via private `ntfy.sh` push topic; verified HTTP 200 via `test-webhook`)
+
+## Post-MVP Features
+- [x] **Seat-tier / format pricing breakdown (`IMAX`, `MX4D`, `D-Box`, `VIP`, `3D`, `2D`):**
+  - Added `CinemaPriceTier` entity + `AddCinemaPriceTiers` EF Core migration, seeded branch-rate backfill, normalized Filmhouse `"₦7.500"` -> `750,000` kobo (`₦7,500`), and deduplicated `"VIP · VIP"` seat tiers via `ExperienceHelper`.
+  - Exposed `formats` on `/api/v1/cities/{citySlug}/meta`, `?format=` filtering on `/movies`, `/movies/{slug}`, `/showtimes/search`, `/cinemas`, plus `tierBreakdown` & `priceTiers`.
+  - Added `FormatFilterPills`, `PublishedPriceTiersGrid`, interactive `Format & Seat-Tier Breakdown` cards, SSR `no-store` fetch alignment, and `keepPreviousData` smooth transitions (46 API tests + 11 web tests + `375px` & `1280px` browser verification passing).
