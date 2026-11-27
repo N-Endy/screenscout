@@ -31,4 +31,4 @@
 - [x] **Step 2:** `MailKit` multi-port SMTP (`587 -> 465` fallback) + `POST /api/v1/admin/ingest/test-email` container verification endpoint
 - [x] **Step 3:** Audit Filmhouse (`403`), EbonyLife (`401 Bearer`), Sky (`-> reachcinema.io 401`) public feeds and document findings in `DECISIONS.md`
 - [x] **Step 4:** Export PNG PWA icons (`192x192`, `512x512`, `apple-touch-icon.png`), wire into `manifest.ts` + `layout.tsx`, and add iOS Home Screen Web Push guidance
-- [ ] **Step 5:** Connect GitHub `origin` remote, push `main`, and verify CI + Railway GitHub auto-deploy (awaiting GitHub repo URL)
+- [x] **Step 5:** Connect GitHub `origin` remote (`https://github.com/N-Endy/screenscout.git`), push `main`, verify CI (`Backend (.NET 10)` & `Frontend (Next.js)` green), and link Railway `api` + `web` auto-deploy with `checkSuites` enabled
