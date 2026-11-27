@@ -24,7 +24,15 @@ export function PublishedPriceTiersGrid({
           <span>{title}</span>
         </div>
         <span className="text-[11px] text-emerald-900">
-          Published cinema rate · confirm final total at checkout
+          Live-feed tier rates ·{" "}
+          <a
+            href={tiers[0].sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-emerald-950"
+          >
+            verify on cinema site
+          </a>
         </span>
       </div>
 

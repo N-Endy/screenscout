@@ -227,7 +227,7 @@ export function CinemaDetailClient({
             No live showtimes ingested for this cinema yet.
           </p>
           <p className="mt-1 text-xs text-zinc-500">
-            Check the official cinema website above for the latest schedule.
+            Price on cinema site — check the official cinema website above for live ticket prices and showtimes.
           </p>
         </div>
       ) : (
