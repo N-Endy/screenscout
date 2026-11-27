@@ -42,10 +42,12 @@ jobs:
           PY
 
       - name: Notify Discord webhook on failure (optional)
-        if: failure() && secrets.DISCORD_WEBHOOK_URL != ''
+        if: failure()
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          curl -sS -X POST -H "Content-Type: application/json" \
-            -d "{\"content\":\"🚨 **ScreenScout Health Check Failed** — Inspect run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }} | Health: https://screenscout-api.up.railway.app/api/v1/health\"}" \
-            "$DISCORD_WEBHOOK_URL"
+          if [ -n "$DISCORD_WEBHOOK_URL" ]; then
+            curl -sS -X POST -H "Content-Type: application/json" \
+              -d "{\"content\":\"🚨 **ScreenScout Health Check Failed** — Inspect run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }} | Health: https://screenscout-api.up.railway.app/api/v1/health\"}" \
+              "$DISCORD_WEBHOOK_URL"
+          fi
