@@ -6,12 +6,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, Flag, MapPin, Tag } from "lucide-react";
 import { CinemaMap } from "@/components/cinema-map";
 import { MoviePoster } from "@/components/movie-poster";
+import { PublishedPriceTiersGrid } from "@/components/price-tiers-strip";
 import { ReportIssueModal } from "@/components/report-issue-modal";
 import { AvailabilityBadge, FreshnessBadge } from "@/components/status-badges";
 import { Badge } from "@/components/ui/badge";
 import { fetchCinemaDetail, getPublicApiBaseUrl } from "@/lib/api";
 import type { CinemaDetailResponse } from "@/lib/types";
 import {
+  formatExperienceLabel,
   formatLocalDateChip,
   formatNaira,
   formatPriceKindLabel,
@@ -60,6 +62,8 @@ export function CinemaDetailClient({
     );
   }
   const { cinema, showtimes } = detail;
+  const priceTiers = detail.priceTiers ?? [];
+  const tierBreakdown = detail.tierBreakdown ?? [];
   const apiBase = getPublicApiBaseUrl();
 
   const groupedByMovie = (() => {
@@ -108,7 +112,7 @@ export function CinemaDetailClient({
               <span>{cinema.address}</span>
             </p>
 
-            {cinema.promoNotes && (
+            {priceTiers.length === 0 && cinema.promoNotes && (
               <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
                 <Tag className="h-4 w-4 shrink-0 text-emerald-700 mt-0.5" />
                 <div>
@@ -158,6 +162,33 @@ export function CinemaDetailClient({
             />
           </div>
         </div>
+
+        {priceTiers.length > 0 && (
+          <div className="mt-4 border-t border-zinc-100 pt-4">
+            <PublishedPriceTiersGrid tiers={priceTiers} />
+          </div>
+        )}
+
+        {tierBreakdown.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-4">
+            <span className="text-xs font-semibold text-zinc-600">
+              Experiences listed:
+            </span>
+            {tierBreakdown.map((t) => (
+              <Badge
+                key={`${t.format}-${t.seatTier ?? "std"}`}
+                variant="outline"
+                className="text-xs"
+              >
+                {formatExperienceLabel(t.format, t.seatTier)} · {t.showtimeCount} show
+                {t.showtimeCount === 1 ? "" : "s"}
+                {t.lowestPriceKobo !== null
+                  ? ` (${formatNaira(t.lowestPriceKobo)})`
+                  : ""}
+              </Badge>
+            ))}
+          </div>
+        )}
 
         {detail.availableDates.length > 0 && (
           <div className="mt-4 flex gap-1.5 overflow-x-auto border-t border-zinc-100 pt-4 pb-1">
@@ -238,7 +269,7 @@ export function CinemaDetailClient({
                           {formatLocalDateChip(s.localDate)} · {s.localTime} WAT
                         </span>
                         <Badge variant="secondary">
-                          {s.seatTier ? `${s.format} · ${s.seatTier}` : s.format}
+                          {formatExperienceLabel(s.format, s.seatTier)}
                         </Badge>
                         <AvailabilityBadge status={s.availabilityStatus} />
                       </div>

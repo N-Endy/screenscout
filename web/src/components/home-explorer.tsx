@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Clock,
   ExternalLink,
@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CinemaMap } from "@/components/cinema-map";
+import { FormatFilterPills } from "@/components/format-filter-pills";
 import { MoviePoster } from "@/components/movie-poster";
 import { AvailabilityBadge, FreshnessBadge } from "@/components/status-badges";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,7 @@ import {
 } from "@/lib/api";
 import type { CityMetaDto, MoviesListResponse } from "@/lib/types";
 import {
+  formatExperienceLabel,
   formatNaira,
   formatPriceKindLabel,
   formatUtcTimeLagos,
@@ -47,6 +49,7 @@ export function HomeExplorer({
   const [mode, setMode] = useState<ExplorerMode>("movies");
   const [searchInput, setSearchInput] = useState("");
   const [selectedArea, setSelectedArea] = useState<string>("");
+  const [selectedFormat, setSelectedFormat] = useState<string>("");
   const [maxPriceNgn, setMaxPriceNgn] = useState<number | undefined>(undefined);
   const [hideSoldOut, setHideSoldOut] = useState(true);
   const [sort, setSort] = useState<SortOption>("price");
@@ -65,20 +68,23 @@ export function HomeExplorer({
   });
 
   const areas = metaQuery.data?.areas ?? [];
+  const formats = metaQuery.data?.formats ?? [];
 
   const moviesQuery = useQuery({
-    queryKey: ["movies", "lagos", searchInput, selectedArea],
+    queryKey: ["movies", "lagos", searchInput, selectedArea, selectedFormat],
     queryFn: () =>
       fetchMovies({
         city: "lagos",
         q: searchInput.trim() || undefined,
         area: selectedArea || undefined,
+        format: selectedFormat || undefined,
         pageSize: 30,
       }),
     initialData:
-      !searchInput && !selectedArea && initialMovies
+      !searchInput && !selectedArea && !selectedFormat && initialMovies
         ? initialMovies
         : undefined,
+    placeholderData: keepPreviousData,
     enabled: mode === "movies",
   });
 
@@ -88,6 +94,7 @@ export function HomeExplorer({
       "lagos",
       searchInput,
       selectedArea,
+      selectedFormat,
       maxPriceNgn,
       hideSoldOut,
       sort,
@@ -99,6 +106,7 @@ export function HomeExplorer({
         city: "lagos",
         q: searchInput.trim() || undefined,
         area: selectedArea || undefined,
+        format: selectedFormat || undefined,
         maxPriceNgn,
         hideSoldOut,
         sort,
@@ -106,6 +114,7 @@ export function HomeExplorer({
         lng: userLocation?.lng,
         pageSize: 30,
       }),
+    placeholderData: keepPreviousData,
     enabled: mode === "tonight",
   });
 
@@ -298,6 +307,14 @@ export function HomeExplorer({
             </button>
           ))}
         </div>
+
+        {/* Screen Format / Experience Filter Chips */}
+        <FormatFilterPills
+          formats={formats}
+          selectedFormat={selectedFormat}
+          onSelect={setSelectedFormat}
+          className="mt-2"
+        />
 
         {/* Tonight Filter Bar */}
         {mode === "tonight" && (
@@ -533,9 +550,7 @@ export function HomeExplorer({
                         </Link>
                       ) : null}
                       <Badge variant="secondary">
-                        {item.seatTier
-                          ? `${item.format} · ${item.seatTier}`
-                          : item.format}
+                        {formatExperienceLabel(item.format, item.seatTier)}
                       </Badge>
                       <AvailabilityBadge status={item.availabilityStatus} />
                     </div>

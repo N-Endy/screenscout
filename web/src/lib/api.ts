@@ -47,7 +47,7 @@ function buildQuery(
 async function apiGet<T>(path: string, isServer = false): Promise<T> {
   const base = isServer ? getServerApiBaseUrl() : getPublicApiBaseUrl();
   const res = await fetch(`${base}${path}`, {
-    ...(isServer ? { next: { revalidate: 60 } } : {}),
+    ...(isServer ? { cache: "no-store" as const } : {}),
   });
 
   if (!res.ok) {
@@ -74,6 +74,7 @@ export function fetchMovies(
     q?: string;
     area?: string;
     date?: string;
+    format?: string;
     featured?: boolean;
     page?: number;
     pageSize?: number;
@@ -131,7 +132,13 @@ export function fetchShowtimesSearch(
 }
 
 export function fetchCinemas(
-  params: { city?: string; area?: string; lat?: number; lng?: number } = {},
+  params: {
+    city?: string;
+    area?: string;
+    format?: string;
+    lat?: number;
+    lng?: number;
+  } = {},
   isServer = false
 ): Promise<CinemasListResponse> {
   return apiGet<CinemasListResponse>(

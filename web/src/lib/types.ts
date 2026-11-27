@@ -16,6 +16,7 @@ export interface CityMetaDto {
   timezoneId: string;
   areas: AreaDto[];
   totalCinemas: number;
+  formats?: string[];
 }
 
 export interface FreshnessDto {
@@ -93,6 +94,26 @@ export interface ShowtimeItemDto {
   };
 }
 
+export interface ShowtimeTierSummaryDto {
+  format: string;
+  seatTier: string | null;
+  showtimeCount: number;
+  availableCount: number;
+  lowestPriceKobo: number | null;
+  highestPriceKobo: number | null;
+}
+
+export interface CinemaPriceTierDto {
+  format: string;
+  seatTier: string | null;
+  label: string;
+  priceKobo: number;
+  priceKind: string;
+  conditionNote: string | null;
+  sourceUrl: string;
+  lastVerifiedAt: string;
+}
+
 export interface MovieDetailCinemaSummary {
   id: string;
   slug: string;
@@ -106,6 +127,7 @@ export interface MovieDetailCinemaSummary {
   lowestPriceKobo: number | null;
   showtimeCount: number;
   hasAvailable: boolean;
+  priceTiers?: CinemaPriceTierDto[];
 }
 
 export interface MovieDetailResponse {
@@ -126,6 +148,7 @@ export interface MovieDetailResponse {
     isFeatured: boolean;
   };
   availableDates: string[];
+  tierBreakdown?: ShowtimeTierSummaryDto[];
   showtimes: ShowtimeItemDto[];
   cinemasSummary: MovieDetailCinemaSummary[];
 }
@@ -156,6 +179,8 @@ export interface CinemaListItemDto {
   lastScrapeStatus: string | null;
   activeShowtimeCount: number;
   lowestPriceKobo: number | null;
+  formats?: string[];
+  priceTiers?: CinemaPriceTierDto[];
   area: { slug: string; name: string };
 }
 
@@ -187,6 +212,8 @@ export interface CinemaDetailResponse {
     area: { slug: string; name: string };
   };
   availableDates: string[];
+  priceTiers?: CinemaPriceTierDto[];
+  tierBreakdown?: ShowtimeTierSummaryDto[];
   showtimes: Array<{
     id: string;
     startsAtUtc: string;

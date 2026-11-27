@@ -27,6 +27,7 @@ import { fetchCityMeta, fetchMovieDetail, getPublicApiBaseUrl } from "@/lib/api"
 import type { CityMetaDto, MovieDetailResponse } from "@/lib/types";
 import {
   buildWhatsAppShareText,
+  formatExperienceLabel,
   formatLocalDateChip,
   formatNaira,
   formatPriceKindLabel,
@@ -123,6 +124,7 @@ export function MovieShowtimesClient({
   }
 
   const showtimes = detail.showtimes;
+  const tierBreakdown = detail.tierBreakdown ?? [];
   const formats = Array.from(
     new Set((initialDetail ?? detail).showtimes.map((s) => s.format).filter(Boolean))
   );
@@ -362,6 +364,79 @@ export function MovieShowtimesClient({
         </div>
       </section>
 
+      {/* Seat-Tier & Format Pricing Breakdown */}
+      {tierBreakdown.length > 0 && (
+        <section
+          aria-label="Formats and seat tiers"
+          className="rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-xs sm:p-4"
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600">
+              Format &amp; Seat-Tier Breakdown
+            </h2>
+            {selectedFormat && (
+              <button
+                type="button"
+                onClick={() => setSelectedFormat("")}
+                className="text-xs font-medium text-zinc-600 underline hover:text-zinc-950"
+              >
+                Clear tier filter
+              </button>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {tierBreakdown.map((tier) => {
+              const filterToken = tier.seatTier || tier.format;
+              const active =
+                selectedFormat.toLowerCase() === filterToken.toLowerCase();
+              const priceLabel =
+                tier.lowestPriceKobo !== null
+                  ? tier.highestPriceKobo !== null &&
+                    tier.highestPriceKobo > tier.lowestPriceKobo
+                    ? `${formatNaira(tier.lowestPriceKobo)} – ${formatNaira(tier.highestPriceKobo)}`
+                    : `From ${formatNaira(tier.lowestPriceKobo)}`
+                  : "Price on site";
+
+              return (
+                <button
+                  key={`${tier.format}-${tier.seatTier ?? "std"}`}
+                  type="button"
+                  onClick={() =>
+                    setSelectedFormat(active ? "" : filterToken)
+                  }
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
+                    active
+                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-200 bg-zinc-50/70 text-zinc-900 hover:border-zinc-400"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold">
+                      {formatExperienceLabel(tier.format, tier.seatTier)}
+                    </div>
+                    <div
+                      className={`text-[11px] ${
+                        active ? "text-zinc-300" : "text-zinc-500"
+                      }`}
+                    >
+                      {tier.availableCount} avail · {tier.showtimeCount} show
+                      {tier.showtimeCount === 1 ? "" : "s"}
+                    </div>
+                  </div>
+                  <div
+                    className={`shrink-0 text-xs font-semibold ${
+                      active ? "text-emerald-300" : "text-emerald-800"
+                    }`}
+                  >
+                    {priceLabel}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Results */}
       {viewMode === "map" ? (
         <CinemaMap pins={mapPins} userLocation={userLocation} heightClass="h-[420px]" />
@@ -409,7 +484,7 @@ export function MovieShowtimesClient({
                     {formatLocalDateChip(s.localDate)} · {s.localTime} WAT
                   </span>
                   <Badge variant="secondary">
-                    {s.seatTier ? `${s.format} · ${s.seatTier}` : s.format}
+                    {formatExperienceLabel(s.format, s.seatTier)}
                   </Badge>
                   <AvailabilityBadge status={s.availabilityStatus} />
                 </div>

@@ -70,6 +70,21 @@ export function formatUtcTimeLagos(isoUtc: string | null): string {
   });
 }
 
+export function formatExperienceLabel(
+  format: string,
+  seatTier?: string | null
+): string {
+  const fmt = format.trim();
+  const tier = seatTier?.trim() ?? "";
+  if (!tier || tier.toLowerCase() === fmt.toLowerCase()) {
+    return fmt;
+  }
+  if (fmt.toUpperCase() === "VIP" && tier.toUpperCase() === "VVIP") {
+    return "VVIP";
+  }
+  return `${fmt} · ${tier}`;
+}
+
 export function buildWhatsAppShareText(
   movieTitle: string,
   showtimes: ShowtimeItemDto[],
@@ -82,7 +97,7 @@ export function buildWhatsAppShareText(
 
   const lines = top.map((s) => {
     const price = formatNaira(s.priceKobo);
-    const tier = s.seatTier ? `${s.format}/${s.seatTier}` : s.format;
+    const tier = formatExperienceLabel(s.format, s.seatTier);
     const dist = s.distanceKm !== null ? ` · ${s.distanceKm}km` : "";
     return `• ${s.cinema.name} (${s.cinema.area.name}${dist}) — ${s.localDate} ${s.localTime} WAT · ${tier} · ${price}`;
   });

@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { List, Map as MapIcon, MapPin, Navigation, Tag } from "lucide-react";
 import { CinemaMap } from "@/components/cinema-map";
+import { FormatFilterPills } from "@/components/format-filter-pills";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fetchCinemas, fetchCityMeta } from "@/lib/api";
@@ -19,6 +20,7 @@ export function CinemasDirectoryClient({
   initialCinemas: CinemasListResponse | null;
 }) {
   const [selectedArea, setSelectedArea] = useState("");
+  const [selectedFormat, setSelectedFormat] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [userLocation, setUserLocation] = useState<{
     lat: number;
@@ -37,6 +39,7 @@ export function CinemasDirectoryClient({
       "cinemas",
       "lagos",
       selectedArea,
+      selectedFormat,
       userLocation?.lat,
       userLocation?.lng,
     ],
@@ -44,13 +47,15 @@ export function CinemasDirectoryClient({
       fetchCinemas({
         city: "lagos",
         area: selectedArea || undefined,
+        format: selectedFormat || undefined,
         lat: userLocation?.lat,
         lng: userLocation?.lng,
       }),
     initialData:
-      !selectedArea && !userLocation && initialCinemas
+      !selectedArea && !selectedFormat && !userLocation && initialCinemas
         ? initialCinemas
         : undefined,
+    placeholderData: keepPreviousData,
   });
 
   function requestGeo() {
@@ -157,6 +162,13 @@ export function CinemasDirectoryClient({
             </button>
           ))}
         </div>
+
+        <FormatFilterPills
+          formats={metaQuery.data?.formats ?? []}
+          selectedFormat={selectedFormat}
+          onSelect={setSelectedFormat}
+          className="mt-2"
+        />
       </section>
 
       {viewMode === "map" ? (
@@ -196,12 +208,38 @@ export function CinemasDirectoryClient({
 
                 <p className="mt-2 text-xs text-zinc-600">{cinema.address}</p>
 
-                {cinema.promoNotes && (
+                {cinema.priceTiers && cinema.priceTiers.length > 0 ? (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {cinema.priceTiers.slice(0, 4).map((tier, idx) => (
+                      <span
+                        key={`${tier.format}-${tier.label}-${idx}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-medium text-emerald-950"
+                      >
+                        <span className="font-semibold">
+                          {tier.format === "2D"
+                            ? (tier.seatTier ?? tier.label)
+                            : tier.seatTier
+                              ? `${tier.format} · ${tier.seatTier}`
+                              : tier.format}
+                        </span>
+                        <span>{formatNaira(tier.priceKobo)}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : cinema.promoNotes ? (
                   <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-zinc-50 p-2.5 text-xs text-zinc-700">
                     <Tag className="h-3.5 w-3.5 shrink-0 text-emerald-700 mt-0.5" />
                     <span>{cinema.promoNotes}</span>
                   </p>
-                )}
+                ) : cinema.formats && cinema.formats.length > 0 ? (
+                  <div className="mt-2.5 flex flex-wrap gap-1">
+                    {cinema.formats.map((fmt) => (
+                      <Badge key={fmt} variant="secondary" className="text-[11px]">
+                        {fmt}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
               </div>
 
               <div className="mt-3 flex items-center justify-between border-t border-zinc-100 pt-2.5 text-xs">

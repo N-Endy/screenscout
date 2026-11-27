@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildWhatsAppShareText,
+  formatExperienceLabel,
   formatFreshnessLabel,
   formatLocalDateChip,
   formatNaira,
@@ -89,5 +90,12 @@ describe("utils", () => {
     expect(share).toContain("Blue Pictures Cinema");
     expect(share).toContain("₦7,000");
     expect(share).toContain("2.4km");
+  });
+
+  it("formats screen experience labels without redundant VIP duplication", () => {
+    expect(formatExperienceLabel("VIP", "VIP")).toBe("VIP");
+    expect(formatExperienceLabel("VIP", "VVIP")).toBe("VVIP");
+    expect(formatExperienceLabel("2D", "Regular")).toBe("2D · Regular");
+    expect(formatExperienceLabel("IMAX", null)).toBe("IMAX");
   });
 });
