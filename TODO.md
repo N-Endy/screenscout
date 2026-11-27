@@ -36,4 +36,4 @@
 ## Pre-Dec 18 Readiness (No. 1)
 - [x] GitHub Actions scheduled uptime & ingestion monitor (`.github/workflows/healthcheck.yml` every 10m + optional `DISCORD_WEBHOOK_URL` failure alert)
 - [x] Partner outreach email templates & tracker (`docs/partner-outreach.md` for Syticks MERPI, Filmhouse, Reach Cinema, EbonyLife, Viva, Genesis)
-- [ ] Railway `Deployment.failed` / `Deployment.crashed` webhook (awaiting user Discord/Slack incoming webhook URL)
+- [x] Railway `Deployment.failed` / `Deployment.crashed` / `Deployment.oom_killed` webhook (configured on `screenscout` project via private `ntfy.sh` push topic; verified HTTP 200 via `test-webhook`)
