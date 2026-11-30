@@ -5,7 +5,8 @@ namespace DoomsDay.Api.Ingestion;
 
 public sealed class IngestionJobs(
     IngestionRunner runner,
-    FilmhousePriceSyncJob filmhousePriceSyncJob)
+    FilmhousePriceSyncJob filmhousePriceSyncJob,
+    DatabaseRetentionPruner retentionPruner)
 {
     [AutomaticRetry(Attempts = 0)]
     public Task RunGenesisAsync(CancellationToken ct = default) =>
@@ -22,6 +23,10 @@ public sealed class IngestionJobs(
     [AutomaticRetry(Attempts = 0)]
     public Task RunFilmhousePricesAsync(CancellationToken ct = default) =>
         filmhousePriceSyncJob.SyncAsync(ct);
+
+    [AutomaticRetry(Attempts = 0)]
+    public Task RunRetentionPruneAsync(CancellationToken ct = default) =>
+        retentionPruner.PruneAsync(30, ct);
 
     public static void RegisterRecurringJobs(IRecurringJobManager recurringJobs)
     {
@@ -49,6 +54,12 @@ public sealed class IngestionJobs(
             watOptions);
 
         recurringJobs.RemoveIfExists("ingest-filmhouse-prices");
+
+        recurringJobs.AddOrUpdate<IngestionJobs>(
+            "maintenance-prune-30d",
+            j => j.RunRetentionPruneAsync(CancellationToken.None),
+            "0 4 * * 0",
+            watOptions);
     }
 
     private static TimeZoneInfo ResolveLagosTimeZone()

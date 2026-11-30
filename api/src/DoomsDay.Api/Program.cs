@@ -27,6 +27,10 @@ var enableHangfire = builder.Configuration.GetValue("Hangfire:Enabled", true)
     && !string.IsNullOrWhiteSpace(connectionString);
 
 builder.Services.AddControllers();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<CacheVersionTracker>();
@@ -90,6 +94,7 @@ builder.Services.AddScoped<ICinemaConnector, GenesisConnector>();
 builder.Services.AddScoped<ICinemaConnector, SilverbirdConnector>();
 builder.Services.AddScoped<ICinemaConnector, BluePicturesConnector>();
 builder.Services.AddScoped<FilmhousePriceSyncJob>();
+builder.Services.AddScoped<DatabaseRetentionPruner>();
 builder.Services.AddScoped<IngestionRunner>();
 builder.Services.AddScoped<IngestionJobs>();
 
@@ -128,12 +133,16 @@ if (enableHangfire)
                 options => options.UseNpgsqlConnection(connectionString),
                 new PostgreSqlStorageOptions
                 {
-                    DistributedLockTimeout = TimeSpan.FromSeconds(15)
+                    DistributedLockTimeout = TimeSpan.FromSeconds(15),
+                    QueuePollInterval = TimeSpan.FromMinutes(1),
+                    JobExpirationCheckInterval = TimeSpan.FromHours(6),
+                    CountersAggregateInterval = TimeSpan.FromMinutes(15)
                 }));
 
     builder.Services.AddHangfireServer(options =>
     {
-        options.WorkerCount = builder.Configuration.GetValue("Hangfire:WorkerCount", 2);
+        options.WorkerCount = builder.Configuration.GetValue("Hangfire:WorkerCount", 1);
+        options.SchedulePollingInterval = TimeSpan.FromMinutes(1);
     });
 
     builder.Services.AddHostedService<RecurringJobRegistrationService>();
@@ -153,6 +162,7 @@ app.Use(async (context, next) =>
 });
 
 app.UseCors("WebFrontend");
+app.UseResponseCompression();
 app.UseRateLimiter();
 app.MapControllers();
 
