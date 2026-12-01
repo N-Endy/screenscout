@@ -2,8 +2,11 @@ import type {
   CinemaDetailResponse,
   CinemasListResponse,
   CityMetaDto,
+  CitySummaryDto,
   MovieDetailResponse,
+  MoviePriceHistoryResponse,
   MoviesListResponse,
+  OutboundAnalyticsResponse,
   ShowtimeSearchResponse,
 } from "./types";
 
@@ -56,6 +59,12 @@ async function apiGet<T>(path: string, isServer = false): Promise<T> {
   }
 
   return (await res.json()) as T;
+}
+
+export function fetchCities(
+  isServer = false
+): Promise<{ items: CitySummaryDto[] }> {
+  return apiGet<{ items: CitySummaryDto[] }>("/api/v1/cities", isServer);
 }
 
 export function fetchCityMeta(
@@ -154,6 +163,27 @@ export function fetchCinemaDetail(
 ): Promise<CinemaDetailResponse> {
   return apiGet<CinemaDetailResponse>(
     `/api/v1/cinemas/${encodeURIComponent(slug)}${buildQuery(params)}`,
+    isServer
+  );
+}
+
+export function fetchMoviePriceHistory(
+  slug: string,
+  city?: string,
+  isServer = false
+): Promise<MoviePriceHistoryResponse> {
+  return apiGet<MoviePriceHistoryResponse>(
+    `/api/v1/movies/${encodeURIComponent(slug)}/price-history${buildQuery({ city })}`,
+    isServer
+  );
+}
+
+export function fetchOutboundAnalytics(
+  params: { city?: string; days?: number } = {},
+  isServer = false
+): Promise<OutboundAnalyticsResponse> {
+  return apiGet<OutboundAnalyticsResponse>(
+    `/api/v1/analytics/outbound${buildQuery(params)}`,
     isServer
   );
 }

@@ -26,6 +26,7 @@ import {
   fetchShowtimesSearch,
   getPublicApiBaseUrl,
 } from "@/lib/api";
+import { getCityDisplayName, withCityQuery } from "@/lib/cities";
 import type { CityMetaDto, MoviesListResponse } from "@/lib/types";
 import {
   formatExperienceLabel,
@@ -38,14 +39,17 @@ type ExplorerMode = "movies" | "tonight";
 type SortOption = "price" | "distance" | "time";
 
 export function HomeExplorer({
+  citySlug = "lagos",
   initialMeta,
   initialMovies,
   initialError,
 }: {
+  citySlug?: string;
   initialMeta: CityMetaDto | null;
   initialMovies: MoviesListResponse | null;
   initialError?: string | null;
 }) {
+  const cityName = getCityDisplayName(citySlug);
   const [mode, setMode] = useState<ExplorerMode>("movies");
   const [searchInput, setSearchInput] = useState("");
   const [selectedArea, setSelectedArea] = useState<string>("");
@@ -61,8 +65,8 @@ export function HomeExplorer({
   const [geoStatus, setGeoStatus] = useState<string>("");
 
   const metaQuery = useQuery({
-    queryKey: ["city-meta", "lagos"],
-    queryFn: () => fetchCityMeta("lagos"),
+    queryKey: ["city-meta", citySlug],
+    queryFn: () => fetchCityMeta(citySlug),
     initialData: initialMeta ?? undefined,
     staleTime: 15 * 60 * 1000,
   });
@@ -71,10 +75,10 @@ export function HomeExplorer({
   const formats = metaQuery.data?.formats ?? [];
 
   const moviesQuery = useQuery({
-    queryKey: ["movies", "lagos", searchInput, selectedArea, selectedFormat],
+    queryKey: ["movies", citySlug, searchInput, selectedArea, selectedFormat],
     queryFn: () =>
       fetchMovies({
-        city: "lagos",
+        city: citySlug,
         q: searchInput.trim() || undefined,
         area: selectedArea || undefined,
         format: selectedFormat || undefined,
@@ -91,7 +95,7 @@ export function HomeExplorer({
   const tonightQuery = useQuery({
     queryKey: [
       "showtimes-search",
-      "lagos",
+      citySlug,
       searchInput,
       selectedArea,
       selectedFormat,
@@ -103,7 +107,7 @@ export function HomeExplorer({
     ],
     queryFn: () =>
       fetchShowtimesSearch({
-        city: "lagos",
+        city: citySlug,
         q: searchInput.trim() || undefined,
         area: selectedArea || undefined,
         format: selectedFormat || undefined,
@@ -135,7 +139,7 @@ export function HomeExplorer({
         setGeoStatus("Sorted by distance from you");
       },
       () => {
-        setGeoStatus("Location permission denied — pick a Lagos area chip instead.");
+        setGeoStatus(`Location permission denied — pick a ${cityName} area chip instead.`);
       },
       { enableHighAccuracy: false, timeout: 8000 }
     );
@@ -214,10 +218,10 @@ export function HomeExplorer({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
-              Find the cheapest available movie tickets in Lagos
+              Find the cheapest available movie tickets in {cityName}
             </h1>
             <p className="mt-1 text-xs text-zinc-600 sm:text-sm">
-              Compare live showtimes, Naira prices, availability, and Lagos traffic corridors before you book.
+              Compare live showtimes, Naira prices, availability, and {cityName} areas before you book.
             </p>
           </div>
           <Button
@@ -288,7 +292,7 @@ export function HomeExplorer({
                 : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
             }`}
           >
-            All Lagos
+            All {cityName}
           </button>
           {areas.map((area) => (
             <button
@@ -405,15 +409,15 @@ export function HomeExplorer({
 
       {/* Content */}
       {mode === "movies" ? (
-        <section aria-label="Movies showing in Lagos">
+        <section aria-label={`Movies showing in ${cityName}`}>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-zinc-800">
               {moviesQuery.data
-                ? `${moviesQuery.data.totalCount} movie${moviesQuery.data.totalCount === 1 ? "" : "s"} in Lagos`
-                : "Movies in Lagos"}
+                ? `${moviesQuery.data.totalCount} movie${moviesQuery.data.totalCount === 1 ? "" : "s"} in ${cityName}`
+                : `Movies in ${cityName}`}
             </h2>
             <Link
-              href="/cinemas"
+              href={withCityQuery("/cinemas", citySlug)}
               className="text-xs font-medium text-zinc-600 hover:text-zinc-950"
             >
               Browse all {metaQuery.data?.totalCinemas ?? 15} cinemas →
@@ -447,7 +451,7 @@ export function HomeExplorer({
               {moviesQuery.data?.items.map((movie) => (
                 <Link
                   key={movie.id}
-                  href={`/movies/${movie.slug}`}
+                  href={withCityQuery(`/movies/${movie.slug}`, citySlug)}
                   className="group flex gap-3.5 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-xs transition-all hover:border-zinc-400 hover:shadow-sm"
                 >
                   <MoviePoster

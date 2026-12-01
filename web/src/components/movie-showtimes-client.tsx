@@ -18,12 +18,14 @@ import {
 } from "lucide-react";
 import { CinemaMap } from "@/components/cinema-map";
 import { MoviePoster } from "@/components/movie-poster";
+import { MoviePriceHistory } from "@/components/movie-price-history";
 import { NotifyMeModal } from "@/components/notify-me-modal";
 import { ReportIssueModal } from "@/components/report-issue-modal";
 import { AvailabilityBadge, FreshnessBadge } from "@/components/status-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fetchCityMeta, fetchMovieDetail, getPublicApiBaseUrl } from "@/lib/api";
+import { getCityDisplayName, withCityQuery } from "@/lib/cities";
 import type { CityMetaDto, MovieDetailResponse } from "@/lib/types";
 import {
   buildWhatsAppShareText,
@@ -35,13 +37,16 @@ import {
 
 export function MovieShowtimesClient({
   slug,
+  citySlug = "lagos",
   initialDetail,
   cityMeta,
 }: {
   slug: string;
+  citySlug?: string;
   initialDetail: MovieDetailResponse | null;
   cityMeta: CityMetaDto | null;
 }) {
+  const cityName = getCityDisplayName(citySlug);
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedArea, setSelectedArea] = useState<string>("");
   const [selectedFormat, setSelectedFormat] = useState<string>("");
@@ -69,8 +74,8 @@ export function MovieShowtimesClient({
     !userLocation;
 
   const metaQuery = useQuery({
-    queryKey: ["city-meta", "lagos"],
-    queryFn: () => fetchCityMeta("lagos"),
+    queryKey: ["city-meta", citySlug],
+    queryFn: () => fetchCityMeta(citySlug),
     initialData: cityMeta ?? undefined,
     staleTime: 15 * 60 * 1000,
   });
@@ -79,6 +84,7 @@ export function MovieShowtimesClient({
     queryKey: [
       "movie-detail",
       slug,
+      citySlug,
       selectedDate,
       selectedArea,
       selectedFormat,
@@ -89,7 +95,7 @@ export function MovieShowtimesClient({
     ],
     queryFn: () =>
       fetchMovieDetail(slug, {
-        city: "lagos",
+        city: citySlug,
         date: selectedDate || undefined,
         area: selectedArea || undefined,
         format: selectedFormat || undefined,
@@ -106,11 +112,11 @@ export function MovieShowtimesClient({
     return (
       <div className="space-y-4">
         <Link
-          href="/"
+          href={withCityQuery("/", citySlug)}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to all Lagos movies
+          Back to all {cityName} movies
         </Link>
         {query.isError ? (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
@@ -184,11 +190,11 @@ export function MovieShowtimesClient({
   return (
     <div className="space-y-5">
       <Link
-        href="/"
+        href={withCityQuery("/", citySlug)}
         className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        Back to all Lagos movies
+        Back to all {cityName} movies
       </Link>
 
       {/* Movie Header Card */}
@@ -216,7 +222,7 @@ export function MovieShowtimesClient({
                 </Badge>
               ))}
               <span>
-                {detail.cinemasSummary.length} Lagos cinema
+                {detail.cinemasSummary.length} {cityName} cinema
                 {detail.cinemasSummary.length === 1 ? "" : "s"}
               </span>
             </div>
@@ -277,12 +283,12 @@ export function MovieShowtimesClient({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <select
-                aria-label="Filter by Lagos area"
+                aria-label={`Filter by ${cityName} area`}
                 value={selectedArea}
                 onChange={(e) => setSelectedArea(e.target.value)}
                 className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800"
               >
-                <option value="">All Lagos areas</option>
+                <option value="">All {cityName} areas</option>
                 {(resolvedMeta?.areas ?? []).map((a) => (
                   <option key={a.slug} value={a.slug}>
                     {a.name}
@@ -544,6 +550,7 @@ export function MovieShowtimesClient({
 
       {notifyOpen && (
         <NotifyMeModal
+          citySlug={citySlug}
           movieId={detail.movie.id}
           movieSlug={detail.movie.slug}
           movieTitle={detail.movie.title}
@@ -551,6 +558,8 @@ export function MovieShowtimesClient({
           onClose={() => setNotifyOpen(false)}
         />
       )}
+
+      <MoviePriceHistory slug={slug} citySlug={citySlug} />
     </div>
   );
 }

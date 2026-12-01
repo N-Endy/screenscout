@@ -236,3 +236,54 @@ export interface CinemaDetailResponse {
     };
   }>;
 }
+
+export interface CitySummaryDto {
+  slug: string;
+  name: string;
+  countryCode: string;
+  currencyCode: string;
+  timezoneId: string;
+  cinemaCount: number;
+}
+
+export interface MoviePriceHistoryResponse {
+  movieSlug: string;
+  movieTitle: string;
+  city: string | null;
+  summary: {
+    snapshotCount: number;
+    minPriceKobo: number | null;
+    maxPriceKobo: number | null;
+    latestCapturedAt: string | null;
+  };
+  snapshots: Array<{
+    showtimeId: string;
+    cinemaName: string;
+    cinemaSlug: string;
+    citySlug: string;
+    format: string;
+    seatTier: string | null;
+    startsAtUtc: string;
+    priceKobo: number | null;
+    priceKind: string;
+    availabilityStatus: string;
+    capturedAt: string;
+  }>;
+}
+
+export interface OutboundAnalyticsResponse {
+  days: number;
+  city: string | null;
+  totalClicks: number;
+  byChain: Array<{ chainName: string; clicks: number }>;
+  byCity: Array<{ citySlug: string; cityName: string; clicks: number }>;
+  byFormat: Array<{ format: string; clicks: number }>;
+  topCinemas: Array<{
+    cinemaSlug: string;
+    cinemaName: string;
+    chainName: string;
+    cityName: string;
+    clicks: number;
+  }>;
+  daily: Array<{ date: string; clicks: number }>;
+}

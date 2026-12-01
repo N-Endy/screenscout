@@ -9,16 +9,20 @@ import { FormatFilterPills } from "@/components/format-filter-pills";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fetchCinemas, fetchCityMeta } from "@/lib/api";
+import { getCityDisplayName } from "@/lib/cities";
 import type { CinemasListResponse, CityMetaDto } from "@/lib/types";
 import { formatNaira } from "@/lib/utils";
 
 export function CinemasDirectoryClient({
+  citySlug = "lagos",
   initialMeta,
   initialCinemas,
 }: {
+  citySlug?: string;
   initialMeta: CityMetaDto | null;
   initialCinemas: CinemasListResponse | null;
 }) {
+  const cityName = getCityDisplayName(citySlug);
   const [selectedArea, setSelectedArea] = useState("");
   const [selectedFormat, setSelectedFormat] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
@@ -28,8 +32,8 @@ export function CinemasDirectoryClient({
   } | null>(null);
 
   const metaQuery = useQuery({
-    queryKey: ["city-meta", "lagos"],
-    queryFn: () => fetchCityMeta("lagos"),
+    queryKey: ["city-meta", citySlug],
+    queryFn: () => fetchCityMeta(citySlug),
     initialData: initialMeta ?? undefined,
     staleTime: 15 * 60 * 1000,
   });
@@ -37,7 +41,7 @@ export function CinemasDirectoryClient({
   const query = useQuery({
     queryKey: [
       "cinemas",
-      "lagos",
+      citySlug,
       selectedArea,
       selectedFormat,
       userLocation?.lat,
@@ -45,7 +49,7 @@ export function CinemasDirectoryClient({
     ],
     queryFn: () =>
       fetchCinemas({
-        city: "lagos",
+        city: citySlug,
         area: selectedArea || undefined,
         format: selectedFormat || undefined,
         lat: userLocation?.lat,
@@ -93,10 +97,10 @@ export function CinemasDirectoryClient({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
-              Lagos Cinemas
+              {cityName} Cinemas
             </h1>
             <p className="mt-1 text-xs text-zinc-600 sm:text-sm">
-              {items.length} cinemas across Victoria Island, Lekki, Ikeja, Yaba/Surulere, and Festac.
+              {items.length} cinema{items.length === 1 ? "" : "s"} in {cityName} across {(metaQuery.data?.areas ?? []).map((a) => a.name).join(", ") || "all areas"}.
             </p>
           </div>
           <div className="flex items-center gap-2">

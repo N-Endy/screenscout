@@ -6,6 +6,7 @@ import { Bell, CheckCircle2, Mail, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createAlertSubscription, fetchVapidPublicKey } from "@/lib/api";
+import { getCityDisplayName } from "@/lib/cities";
 import type { AreaDto } from "@/lib/types";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
@@ -21,18 +22,21 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 }
 
 export function NotifyMeModal({
+  citySlug = "lagos",
   movieId,
   movieSlug,
   movieTitle,
   areas,
   onClose,
 }: {
+  citySlug?: string;
   movieId: string;
   movieSlug: string;
   movieTitle: string;
   areas: AreaDto[];
   onClose: () => void;
 }) {
+  const cityName = getCityDisplayName(citySlug);
   const [channel, setChannel] = useState<"Email" | "WebPush" | "Both">("Email");
   const [email, setEmail] = useState("");
   const [areaSlug, setAreaSlug] = useState("");
@@ -113,7 +117,7 @@ export function NotifyMeModal({
 
       const parsedPrice = maxPriceNgn.trim() ? Number(maxPriceNgn.trim()) : undefined;
       const result = await createAlertSubscription({
-        citySlug: "lagos",
+        citySlug,
         movieId,
         movieSlug,
         areaSlug: areaSlug || undefined,
@@ -169,7 +173,7 @@ export function NotifyMeModal({
                 Alert saved
               </div>
               <p className="mt-1 text-xs text-emerald-900">
-                We&apos;ll notify you as soon as matching showtimes appear in Lagos.
+                We&apos;ll notify you as soon as matching showtimes appear in {cityName}.
               </p>
             </div>
             <div className="flex items-center justify-between text-xs text-zinc-500">
@@ -240,7 +244,7 @@ export function NotifyMeModal({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label htmlFor="alert-area" className="block text-xs font-medium text-zinc-700">
-                  Lagos area
+                  {cityName} area
                 </label>
                 <select
                   id="alert-area"
@@ -248,7 +252,7 @@ export function NotifyMeModal({
                   onChange={(e) => setAreaSlug(e.target.value)}
                   className="mt-1 h-10 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800"
                 >
-                  <option value="">Any Lagos area</option>
+                  <option value="">Any {cityName} area</option>
                   {areas.map((a) => (
                     <option key={a.slug} value={a.slug}>
                       {a.name}
