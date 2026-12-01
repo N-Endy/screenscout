@@ -14,6 +14,48 @@ public sealed class CitiesController(
     CacheVersionTracker cacheVersion,
     TimeProvider timeProvider) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "public, max-age=300, stale-while-revalidate=600";
+        var cacheKey = $"v{cacheVersion.Current}:cities:list";
+
+        if (cache.TryGetValue(cacheKey, out object? cached) && cached is not null)
+        {
+            return Ok(cached);
+        }
+
+        var cities = await db.Cities
+            .AsNoTracking()
+            .Where(c => c.IsActive)
+            .Select(c => new
+            {
+                c.Slug,
+                c.Name,
+                c.CountryCode,
+                c.CurrencyCode,
+                c.TimezoneId,
+                cinemaCount = c.Cinemas.Count(cin => cin.IsActive)
+            })
+            .ToListAsync(ct);
+
+        var ordered = cities
+            .OrderBy(c => c.Slug switch
+            {
+                "lagos" => 0,
+                "abuja" => 1,
+                "port-harcourt" => 2,
+                "ibadan" => 3,
+                _ => 99
+            })
+            .ThenBy(c => c.Name)
+            .ToList();
+
+        var result = new { items = ordered };
+        cache.Set(cacheKey, result, TimeSpan.FromMinutes(15));
+        return Ok(result);
+    }
+
     [HttpGet("{citySlug}/meta")]
     public async Task<IActionResult> GetMeta(string citySlug, CancellationToken ct)
     {

@@ -62,6 +62,7 @@ public sealed class HealthAndSeedTests
         var countAfter = await db.Cinemas.CountAsync();
 
         Assert.Equal(countBefore, countAfter);
-        Assert.Equal(15, countAfter);
+        Assert.Equal(23, countAfter);
+        Assert.Equal(15, await db.Cinemas.CountAsync(c => c.City.Slug == "lagos"));
     }
 }

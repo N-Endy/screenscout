@@ -170,5 +170,7 @@ public static class LagosSeedData
             doomsday.IsFeatured = true;
             await db.SaveChangesAsync(ct);
         }
+
+        await NigeriaSeedData.SeedAdditionalCitiesAsync(db, ct);
     }
 }

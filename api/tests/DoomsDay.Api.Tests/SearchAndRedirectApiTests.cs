@@ -259,4 +259,66 @@ public sealed class SearchAndRedirectApiTests
         });
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
+
+    [Fact]
+    public async Task MultiCityEndpoints_ReturnAllNigerianCitiesAndAbujaCinemas()
+    {
+        await using var factory = new TestWebAppFactory();
+        using var client = factory.CreateClient();
+
+        var citiesJson = await client.GetFromJsonAsync<JsonElement>("/api/v1/cities");
+        var citySlugs = citiesJson.GetProperty("items").EnumerateArray()
+            .Select(c => c.GetProperty("slug").GetString())
+            .ToList();
+
+        Assert.Contains("lagos", citySlugs);
+        Assert.Contains("abuja", citySlugs);
+        Assert.Contains("port-harcourt", citySlugs);
+        Assert.Contains("ibadan", citySlugs);
+
+        var abujaMeta = await client.GetFromJsonAsync<JsonElement>("/api/v1/cities/abuja/meta");
+        Assert.Equal("Abuja", abujaMeta.GetProperty("name").GetString());
+        Assert.Equal(3, abujaMeta.GetProperty("totalCinemas").GetInt32());
+
+        var abujaCinemas = await client.GetFromJsonAsync<JsonElement>("/api/v1/cinemas?city=abuja");
+        Assert.Contains(abujaCinemas.GetProperty("items").EnumerateArray(),
+            c => c.GetProperty("slug").GetString() == "silverbird-sec-abuja");
+    }
+
+    [Fact]
+    public async Task AnalyticsAndPriceHistory_ReturnCohortsAndSummary()
+    {
+        await using var factory = new TestWebAppFactory();
+        var (validId, _) = await SeedShowtimesAsync(factory);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.PriceSnapshots.Add(new PriceSnapshot
+            {
+                Id = Guid.NewGuid(),
+                ShowtimeId = validId,
+                PriceKobo = 500000,
+                PriceKind = PriceKind.BaseTicket,
+                AvailabilityStatus = AvailabilityStatus.Available,
+                CapturedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var redirectClient = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+        await redirectClient.GetAsync($"/go/{validId}");
+
+        using var client = factory.CreateClient();
+        var analyticsJson = await client.GetFromJsonAsync<JsonElement>("/api/v1/analytics/outbound?city=lagos&days=30");
+        Assert.Equal(1, analyticsJson.GetProperty("totalClicks").GetInt32());
+        Assert.Single(analyticsJson.GetProperty("byChain").EnumerateArray());
+
+        var historyJson = await client.GetFromJsonAsync<JsonElement>("/api/v1/movies/avengers-doomsday/price-history?city=lagos");
+        Assert.Equal(500000, historyJson.GetProperty("summary").GetProperty("minPriceKobo").GetInt32());
+        Assert.Single(historyJson.GetProperty("snapshots").EnumerateArray());
+    }
 }

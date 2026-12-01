@@ -448,7 +448,10 @@ public sealed class MoviesController(
     }
 
     [HttpGet("{slug}/price-history")]
-    public async Task<IActionResult> GetPriceHistory(string slug, CancellationToken ct = default)
+    public async Task<IActionResult> GetPriceHistory(
+        string slug,
+        [FromQuery] string? city = null,
+        CancellationToken ct = default)
     {
         var movieSlug = slug.Trim().ToLowerInvariant();
         var movie = await db.Movies.AsNoTracking().FirstOrDefaultAsync(m => m.Slug == movieSlug, ct);
@@ -457,16 +460,27 @@ public sealed class MoviesController(
             return NotFound(new { error = $"Movie '{slug}' not found." });
         }
 
-        var snapshots = await db.PriceSnapshots
+        var query = db.PriceSnapshots
             .AsNoTracking()
-            .Where(p => p.Showtime.MovieId == movie.Id && p.PriceKobo != null)
+            .Where(p => p.Showtime.MovieId == movie.Id && p.PriceKobo != null);
+
+        var cityFilter = city?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrWhiteSpace(cityFilter))
+        {
+            query = query.Where(p => p.Showtime.Cinema.City.Slug == cityFilter);
+        }
+
+        var snapshots = await query
             .OrderByDescending(p => p.CapturedAt)
             .Take(100)
             .Select(p => new
             {
                 p.ShowtimeId,
                 cinemaName = p.Showtime.Cinema.Name,
+                cinemaSlug = p.Showtime.Cinema.Slug,
+                citySlug = p.Showtime.Cinema.City.Slug,
                 p.Showtime.Format,
+                seatTier = ExperienceHelper.NormalizeSeatTier(p.Showtime.Format, p.Showtime.SeatTier),
                 p.Showtime.StartsAtUtc,
                 p.PriceKobo,
                 priceKind = p.PriceKind.ToString(),
@@ -475,7 +489,23 @@ public sealed class MoviesController(
             })
             .ToListAsync(ct);
 
-        return Ok(new { movieSlug = movie.Slug, movieTitle = movie.Title, snapshots });
+        var summary = snapshots.Count > 0
+            ? new
+            {
+                snapshotCount = snapshots.Count,
+                minPriceKobo = snapshots.Min(s => s.PriceKobo),
+                maxPriceKobo = snapshots.Max(s => s.PriceKobo),
+                latestCapturedAt = (DateTimeOffset?)snapshots.Max(s => s.CapturedAt)
+            }
+            : new
+            {
+                snapshotCount = 0,
+                minPriceKobo = (int?)null,
+                maxPriceKobo = (int?)null,
+                latestCapturedAt = (DateTimeOffset?)null
+            };
+
+        return Ok(new { movieSlug = movie.Slug, movieTitle = movie.Title, city = cityFilter, summary, snapshots });
     }
 
     private sealed record MovieListItemDto(
